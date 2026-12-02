@@ -14,9 +14,10 @@ from app.db import get_session
 from app.templating import templates
 from app.sharing import accepted_owner_ids
 from app.models import (
-    DoseLog, JournalCustomEffect, JournalEntry, JournalEntryCustomEffect, JournalEntrySideEffect, JournalPhoto, JournalQuickNote, JournalSideEffect, Share, ShareCategory,
-    User,
+    DoseLog, JournalCustomEffect, JournalEffectArea, JournalEntry, JournalEntryCustomEffect, JournalEntrySideEffect, JournalPhoto, JournalQuickNote, JournalSideEffect,
+    Share, ShareCategory, User,
 )
+from app.journal.body_areas import area_keys
 
 router = APIRouter()
 
@@ -65,14 +66,16 @@ def rating_chart(series: list[dict]) -> dict | None:
 def _journal_query(uid: int):
     """This user's journal entries (others' are never visible)."""
     return select(JournalEntry).where(JournalEntry.owner_id == uid).options(
-        selectinload(JournalEntry.side_effects), selectinload(JournalEntry.custom_effects), selectinload(JournalEntry.quick_notes), selectinload(JournalEntry.photos))
+        selectinload(JournalEntry.side_effects), selectinload(JournalEntry.custom_effects), selectinload(JournalEntry.effect_areas),
+        selectinload(JournalEntry.quick_notes), selectinload(JournalEntry.photos))
 
 
 def _shared_journal_query(uid: int):
     """Journal entries owned by anyone who granted this user Personal Data sharing."""
     shared_owner_ids = accepted_owner_ids(uid, ShareCategory.PERSONAL_DATA)
     return select(JournalEntry).where(JournalEntry.owner_id.in_(shared_owner_ids)).options(
-        selectinload(JournalEntry.side_effects), selectinload(JournalEntry.custom_effects), selectinload(JournalEntry.quick_notes), selectinload(JournalEntry.photos))
+        selectinload(JournalEntry.side_effects), selectinload(JournalEntry.custom_effects), selectinload(JournalEntry.effect_areas),
+        selectinload(JournalEntry.quick_notes), selectinload(JournalEntry.photos))
 
 
 def get_or_create_entry(session: Session, owner_id: int, entry_date: date) -> JournalEntry:
@@ -219,6 +222,19 @@ def _entry_view(entry: JournalEntry, doses: list[dict], workouts: list[dict], ow
     }
 
 
+def _parse_areas(raw: list) -> list[tuple[str, str]]:
+    """(side effect name, area key) pairs from the form's `areas` values, each written "<area key>@<side effect name>" (split at the first @, so a name may
+    contain one). Raises ValueError for a value that is malformed or names an area that does not exist."""
+    known = area_keys()
+    pairs: list[tuple[str, str]] = []
+    for value in raw:
+        area, sep, effect = str(value).partition("@")
+        if not sep or area not in known or not effect.strip():
+            raise ValueError("Invalid body area.")
+        pairs.append((effect.strip(), area))
+    return pairs
+
+
 EARLIEST_ENTRY = date(2000, 1, 1)
 MAX_CUSTOM_EFFECTS, MAX_CUSTOM_LENGTH = 30, 40
 
@@ -355,6 +371,12 @@ async def save_journal_entry(request: Request, session: Session = Depends(get_se
         if v not in valid_values:
             errors["side_effects"] = "Invalid side effect."
 
+    try:
+        posted_areas = _parse_areas(form.getlist("areas"))
+    except ValueError as exc:
+        posted_areas = []
+        errors["areas"] = str(exc)
+
     # The person's own side effects: tick some from their list and/or add one new name (kept in the list for next time).
     own = {c.name.casefold(): c for c in session.scalars(select(JournalCustomEffect).where(JournalCustomEffect.owner_id == uid))}
     ticked: list[str] = []
@@ -401,6 +423,13 @@ async def save_journal_entry(request: Request, session: Session = Depends(get_se
     entry.custom_effects.clear()
     session.flush()
     entry.custom_effects = [JournalEntryCustomEffect(name=n) for n in ticked]
+
+    # Where each ticked side effect is felt: only for effects that are ticked on this entry (unticking one drops its marks).
+    ticked_names = {n.casefold(): n for n in [*posted_side_effects, *ticked]}
+    entry.effect_areas.clear()
+    session.flush()
+    entry.effect_areas = [JournalEffectArea(effect=ticked_names[e.casefold()], area=a)
+                          for e, a in dict.fromkeys(posted_areas) if e.casefold() in ticked_names]
 
     session.commit()
     return RedirectResponse("/measurements?tab=journal", status_code=303)
