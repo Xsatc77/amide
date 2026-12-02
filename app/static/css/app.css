@@ -1880,3 +1880,18 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .quick-note-edit { display: inline-block; margin-left: 6px; }
 .quick-note-edit form { margin-top: 4px; }
 .quick-note-edit input[name="text"] { width: min(24rem, 100%); }
+
+/* ---------- journal body map: where a side effect is felt ---------- */
+.effect-chip { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.body-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; padding: 8px 20px 12px; }
+.body-map-view { margin: 0; }
+.body-map-view figcaption { text-align: center; font-weight: 600; margin-bottom: 4px; }
+.body-map .body-area { fill: transparent; stroke: var(--border); stroke-width: 1; }
+.body-map-edit .body-area { cursor: pointer; }
+.body-map-edit .body-area:hover { fill: var(--accent); fill-opacity: 0.25; }
+.body-map-edit .body-area:focus-visible { outline: none; stroke: var(--accent); stroke-width: 3; }
+.body-map .body-area.selected { fill: var(--accent); fill-opacity: 0.6; }
+.body-map .body-area[data-count].selected { fill-opacity: 0.6; }         /* a counted area sets its own strength inline */
+.body-area-whole { grid-column: 1 / -1; justify-self: center; }
+.body-map-edit .body-area-whole.selected { background: var(--accent); color: var(--accent-text); }
+.body-map:not(.body-map-edit) .body-area-whole:not(.selected) { display: none; }

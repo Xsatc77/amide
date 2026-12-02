@@ -48,8 +48,8 @@ AREAS: tuple[Area, ...] = tuple(
      Area("face", "Face", "front", ("rect", 140, 28, 40, 32)),
      Area("neck", "Neck", "front", ("rect", 146, 60, 28, 20)),
      Area("chest", "Chest", "front", ("rect", 128, 80, 64, 52))]
-    + _front("shoulder", "Shoulder", ("rect", 192, 76, 34, 32))
-    + _front("upper_arm", "Upper Arm", ("rect", 196, 108, 38, 50))
+    + _front("shoulder", "Shoulder", ("rect", 190, 72, 40, 40))
+    + _front("upper_arm", "Upper Arm", ("rect", 196, 112, 38, 46))
     + _front("elbow", "Elbow", ("rect", 198, 158, 38, 22))
     + _front("forearm", "Forearm", ("rect", 198, 180, 38, 50))
     + _front("hand", "Hand", ("rect", 198, 230, 38, 30))
@@ -62,7 +62,7 @@ AREAS: tuple[Area, ...] = tuple(
     + _front("foot", "Foot", ("rect", 160, 416, 46, 24))
     + [Area("back_of_head", "Back of Head", "back", ("rect", 140, 4, 40, 56)),
        Area("back_of_neck", "Back of Neck", "back", ("rect", 146, 60, 28, 20)),
-       Area("upper_back", "Upper Back", "back", ("rect", 124, 80, 72, 58)),
+       Area("upper_back", "Upper Back", "back", ("rect", 108, 76, 104, 62)),
        Area("lower_back", "Lower Back", "back", ("rect", 124, 138, 72, 74))]
     + _back("back_of_arm", "Back of Arm", ("poly", "214,96 236,100 236,262 202,262 196,164 210,132 214,96"))
     + _back("glute", "Glute", ("rect", 160, 212, 50, 40))

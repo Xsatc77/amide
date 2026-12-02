@@ -4,6 +4,7 @@
 
 {% from "measurements/_silhouette_macros.html" import line_chart, rating_chart, dual_chart, y_grid, silhouette_point %}
 {% from "measurements/_rings.html" import macro_ring %}
+{% from "journal/_body_map.html" import body_map %}
 
 {% macro err(field) %}{% if errors[field] %}<small class="error">{{ errors[field] }}</small>{% endif %}{% endmacro %}
 
@@ -569,20 +570,27 @@
 
     <fieldset class="form-section">
       <legend>Side Effects</legend>
-      {{ err('side_effects') }}
+      {{ err('side_effects') }}{{ err('areas') }}
+      {% for effect, keys in (today_entry.effect_areas if today_entry else {}).items() %}{% for key in keys %}<input type="hidden" name="areas" value="{{ key }}@{{ effect }}">{% endfor %}{% endfor %}
       <div class="chips">
         {% for se in journal_side_effects %}
-        <label class="chip-checkbox">
-          <input type="checkbox" name="side_effects" value="{{ se.value }}"{{ ' checked' if today_entry and se.value in today_entry.side_effects }}> {{ se.value }}
-        </label>
+        <span class="effect-chip">
+          <label class="chip-checkbox">
+            <input type="checkbox" name="side_effects" value="{{ se.value }}"{{ ' checked' if today_entry and se.value in today_entry.side_effects }}> {{ se.value }}
+          </label>
+          <button type="button" class="btn btn-ghost btn-small" data-action="mark-effect-body" data-effect="{{ se.value }}" hidden>Mark on Body</button>
+        </span>
         {% endfor %}
       </div>
       {% if journal_custom_effects %}
       <div class="chips" aria-label="Your own side effects">
         {% for c in journal_custom_effects %}
-        <label class="chip-checkbox">
-          <input type="checkbox" name="custom_effects" value="{{ c.name }}"{{ ' checked' if today_entry and c.name in today_entry.custom_effects }}> {{ c.name }}
-        </label>
+        <span class="effect-chip">
+          <label class="chip-checkbox">
+            <input type="checkbox" name="custom_effects" value="{{ c.name }}"{{ ' checked' if today_entry and c.name in today_entry.custom_effects }}> {{ c.name }}
+          </label>
+          <button type="button" class="btn btn-ghost btn-small" data-action="mark-effect-body" data-effect="{{ c.name }}" hidden>Mark on Body</button>
+        </span>
         {% endfor %}
       </div>
       {% endif %}
@@ -631,6 +639,29 @@
       <button type="submit" class="btn btn-primary">Save entry</button>
     </footer>
   </form>
+</dialog>
+
+<dialog id="effect-body-dialog" class="dialog">
+  <header class="dialog-head">
+    <h2>Mark On The Body: <span data-effect-name></span></h2>
+    <button type="button" class="btn btn-ghost btn-icon" data-action="body-cancel" aria-label="Close">&times;</button>
+  </header>
+  <p class="muted small">Tap each place you feel it, front or back. Tap again to clear one. You can pick several.</p>
+  {{ body_map(body_areas, body_shape, 'edit', interactive=true) }}
+  <footer class="dialog-foot">
+    <button type="button" class="btn btn-ghost" data-action="body-clear">Clear</button>
+    <button type="button" class="btn" data-action="body-cancel">Cancel</button>
+    <button type="button" class="btn btn-primary" data-action="body-done">Done</button>
+  </footer>
+</dialog>
+
+<dialog id="effect-view-dialog" class="dialog">
+  <header class="dialog-head">
+    <h2><span data-effect-name></span> On The Body</h2>
+    <button type="button" class="btn btn-ghost btn-icon" data-action="body-view-close" aria-label="Close">&times;</button>
+  </header>
+  {{ body_map(body_areas, body_shape, 'view') }}
+  <footer class="dialog-foot"><button type="button" class="btn" data-action="body-view-close">Close</button></footer>
 </dialog>
 
 <dialog id="workout-log-dialog" class="dialog">
@@ -1026,6 +1057,7 @@
 <script src="{{ static_url('js/measurements.js') }}" defer></script>
 <script src="{{ static_url('js/workout-quick.js') }}" defer></script>
 <script src="{{ static_url('js/journal.js') }}" defer></script>
+<script src="{{ static_url('js/body-map.js') }}" defer></script>
 <script src="{{ static_url('js/labs.js') }}" defer></script>
 {% if usda_enabled %}<script src="{{ static_url('vendor/zxing/zxing-library.min.js') }}" defer></script>
 <script src="{{ static_url('js/barcode.js') }}" defer></script>{% endif %}

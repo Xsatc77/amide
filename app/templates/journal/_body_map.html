@@ -1,0 +1,32 @@
+{# A front and a back body outline with one shape per named area (app/journal/body_areas.py), each clipped to the traced outline.
+   `interactive`: the areas are buttons (the entry form's popup); otherwise they are plain shapes (the read-only popup and the over-time picture).
+   `counts`: optional {area key: days}; an area with a count is shaded by it and says so in its tooltip. #}
+{% macro body_map(areas, shape, prefix, interactive=false, counts=none) %}
+{% set most = (counts.values() | max) if counts else 0 %}
+<div class="body-map{{ ' body-map-edit' if interactive }}" data-body-map>
+  {% for view, title in (('front', 'Front'), ('back', 'Back')) %}
+  <figure class="body-map-view">
+    <figcaption>{{ title }}</figcaption>
+    <svg viewBox="0 0 320 440" class="body-silhouette body-map-svg" data-view="{{ view }}" role="group" aria-label="{{ title }} of the body">
+      <defs><clipPath id="{{ prefix }}-clip-{{ view }}"><path d="{{ shape.body_path }}"></path></clipPath></defs>
+      <g clip-path="url(#{{ prefix }}-clip-{{ view }})">
+        {% for a in areas if a.view == view %}
+        {% set n = counts.get(a.key, 0) if counts else 0 %}
+        {% set attrs %}class="body-area{{ ' selected' if n }}" data-area="{{ a.key }}"{% if counts %} data-count="{{ n }}"{% if n %} style="fill-opacity: {{ (0.2 + 0.7 * n / most) | round(2) }}"{% endif %}{% endif %}{% if interactive %} role="button" tabindex="0" aria-pressed="false" aria-label="{{ a.label }}"{% endif %}{% endset %}
+        {% set tip %}<title>{{ a.label }}{% if counts and n %}: {{ n }} day{{ '' if n == 1 else 's' }}{% endif %}</title>{% endset %}
+        {% if a.shape[0] == 'rect' %}<rect {{ attrs }} x="{{ a.shape[1] }}" y="{{ a.shape[2] }}" width="{{ a.shape[3] }}" height="{{ a.shape[4] }}">{{ tip }}</rect>
+        {% elif a.shape[0] == 'ellipse' %}<ellipse {{ attrs }} cx="{{ a.shape[1] }}" cy="{{ a.shape[2] }}" rx="{{ a.shape[3] }}" ry="{{ a.shape[4] }}">{{ tip }}</ellipse>
+        {% elif a.shape[0] == 'poly' %}<polygon {{ attrs }} points="{{ a.shape[1] }}">{{ tip }}</polygon>{% endif %}
+        {% endfor %}
+      </g>
+      <path d="{{ shape.body_path }}" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"></path>
+    </svg>
+  </figure>
+  {% endfor %}
+  {% for a in areas if a.view == 'whole' %}
+  {% set n = counts.get(a.key, 0) if counts else 0 %}
+  {% if interactive %}<button type="button" class="btn body-area-whole" data-area="{{ a.key }}" aria-pressed="false">{{ a.label }}</button>
+  {% else %}<span class="tag body-area-whole{{ ' selected' if n else '' }}" data-area="{{ a.key }}"{% if counts %} data-count="{{ n }}"{% endif %}>{{ a.label }}{% if counts and n %}: {{ n }} day{{ '' if n == 1 else 's' }}{% endif %}</span>{% endif %}
+  {% endfor %}
+</div>
+{% endmacro %}

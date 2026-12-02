@@ -17,7 +17,7 @@ from app.models import (
     DoseLog, JournalCustomEffect, JournalEffectArea, JournalEntry, JournalEntryCustomEffect, JournalEntrySideEffect, JournalPhoto, JournalQuickNote, JournalSideEffect,
     Share, ShareCategory, User,
 )
-from app.journal.body_areas import area_keys
+from app.journal.body_areas import AREAS, area_keys
 
 router = APIRouter()
 
@@ -264,6 +264,7 @@ def parse_entry_date(raw: str | None) -> date:
 
 
 def journal_tab_context(session: Session, viewer_uid: int, form_date: date | None = None) -> dict:
+    from app.routers.measurements import _silhouette_shape        # deferred: measurements imports this module at load time
     viewer = session.get(User, viewer_uid)
     viewer_tz = viewer.timezone if viewer else None
 
@@ -337,6 +338,8 @@ def journal_tab_context(session: Session, viewer_uid: int, form_date: date | Non
         "journal_form_date": target,
         "journal_form_is_today": target == clock.today(),
         "journal_side_effects": list(JournalSideEffect),
+        "body_areas": AREAS,
+        "body_shape": _silhouette_shape(viewer.sex.value if viewer and viewer.sex else None),
         "journal_custom_effects": session.scalars(select(JournalCustomEffect).where(JournalCustomEffect.owner_id == viewer_uid).order_by(JournalCustomEffect.name)).all(),
         "today_doses": doses_for(session, viewer_uid, clock.today()),
         "workout_day_options": _workout_day_options(session, viewer_uid),

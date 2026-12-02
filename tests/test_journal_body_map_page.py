@@ -1,0 +1,76 @@
+"""The journal entry form's body map: a button per side effect, the popups, and the saved marks pre-filled."""
+
+import html
+import re
+from datetime import date
+
+import pytest
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.journal.body_areas import AREAS, area_keys
+from app.models import JournalCustomEffect, JournalEntry, JournalSideEffect, BiologicalSex, User
+
+TODAY = date.today()
+
+
+@pytest.fixture(autouse=True)
+def _clean(client, me):
+    def wipe():
+        with SessionLocal() as s:
+            s.query(JournalEntry).filter(JournalEntry.owner_id == me).delete()
+            s.query(JournalCustomEffect).filter(JournalCustomEffect.owner_id == me).delete()
+            s.commit()
+    wipe()
+    yield
+    wipe()
+
+
+def page(client, **params):
+    return html.unescape(client.get("/measurements", params={"tab": "journal", **params}).text)
+
+
+def dialog(text, dialog_id):
+    return text.split(f'id="{dialog_id}"')[1].split("</dialog>")[0]
+
+
+def test_the_journal_form_offers_mark_on_body_for_every_effect(client, db, me):
+    client.post("/journal/entries", data={"new_custom_effect": "Metallic taste"})
+    text = page(client)
+    for name in [se.value for se in JournalSideEffect] + ["Metallic taste"]:
+        assert re.search(rf'data-action="mark-effect-body"[^>]*data-effect="{re.escape(name)}"', text), name
+
+
+def test_the_map_has_every_area_once_in_the_editor(client, db, me):
+    editor = dialog(page(client), "effect-body-dialog")
+    for key in area_keys():
+        assert editor.count(f'data-area="{key}"') == 1, key
+    assert 'data-view="front"' in editor and 'data-view="back"' in editor and len(AREAS) > 30
+
+
+def test_the_read_only_map_has_the_areas_but_no_buttons(client, db, me):
+    view = dialog(page(client), "effect-view-dialog")
+    assert 'role="button"' not in view
+    for key in area_keys():
+        assert view.count(f'data-area="{key}"') == 1, key
+
+
+def test_editing_an_entry_prefills_the_marks(client, db, me):
+    client.post("/journal/entries", data={"side_effects": "Headache", "areas": ["head@Headache", "neck@Headache"]})
+    text = page(client, edit=TODAY.isoformat())
+    assert '<input type="hidden" name="areas" value="head@Headache">' in text
+    assert '<input type="hidden" name="areas" value="neck@Headache">' in text
+
+
+def test_the_map_uses_the_viewers_outline(client, db, me):
+    from app.routers.measurements import _FEMALE_PATH, _MALE_PATH
+    with SessionLocal() as s:
+        s.get(User, me).sex = BiologicalSex.FEMALE
+        s.commit()
+    try:
+        text = page(client)
+        assert _FEMALE_PATH in dialog(text, "effect-body-dialog") and _MALE_PATH not in dialog(text, "effect-body-dialog")
+    finally:
+        with SessionLocal() as s:
+            s.get(User, me).sex = None
+            s.commit()
