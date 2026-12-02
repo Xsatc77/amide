@@ -263,8 +263,14 @@ def parse_entry_date(raw: str | None) -> date:
     return day
 
 
-def journal_tab_context(session: Session, viewer_uid: int, form_date: date | None = None) -> dict:
+def journal_tab_context(session: Session, viewer_uid: int, form_date: date | None = None, area_effect: str | None = None,
+                        area_range: str | None = None) -> dict:
     from app.routers.measurements import _silhouette_shape        # deferred: measurements imports this module at load time
+    from app.journal import area_counts as ac
+    marked_effects = ac.side_effects_marked(session, viewer_uid)
+    chosen_range = ac.range_key(area_range)
+    days = ac.RANGES[chosen_range]
+    area_effect = area_effect if area_effect in marked_effects else None
     viewer = session.get(User, viewer_uid)
     viewer_tz = viewer.timezone if viewer else None
 
@@ -338,6 +344,9 @@ def journal_tab_context(session: Session, viewer_uid: int, form_date: date | Non
         "journal_form_date": target,
         "journal_form_is_today": target == clock.today(),
         "journal_side_effects": list(JournalSideEffect),
+        "area_effects": marked_effects,                        # the Where Side Effects Show Up section appears only when something has been marked
+        "area_effect": area_effect, "area_range": chosen_range,
+        "area_counts": ac.area_counts(session, viewer_uid, area_effect, clock.today() - timedelta(days=days) if days else None) if marked_effects else {},
         "body_areas": AREAS,
         "body_shape": _silhouette_shape(viewer.sex.value if viewer and viewer.sex else None),
         "journal_custom_effects": session.scalars(select(JournalCustomEffect).where(JournalCustomEffect.owner_id == viewer_uid).order_by(JournalCustomEffect.name)).all(),

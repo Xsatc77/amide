@@ -671,7 +671,7 @@ def _render(request: Request, session: Session, uid: int, *, tab: str = "measure
             edit_day = journal.parse_entry_date(edit_raw) if edit_raw else None
         except ValueError:
             edit_day = None
-        context.update(journal.journal_tab_context(session, uid, edit_day))
+        context.update(journal.journal_tab_context(session, uid, edit_day, request.query_params.get("fx"), request.query_params.get("fx_days")))
         context["journal_open"] = edit_day is not None
     elif tab == "labs":
         q = request.query_params
