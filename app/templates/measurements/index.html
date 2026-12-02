@@ -699,7 +699,10 @@
           <td data-label="Appetite" class="col-rate">{% if e.appetite is not none %}<span class="num-icon n{{ 6 - e.appetite }}" role="img" aria-label="Appetite {{ e.appetite }} of 5">{{ e.appetite }}</span>{% else %}—{% endif %}</td>
           <td data-label="Side effects">
             {%- if e.side_effects or e.custom_effects or e.side_effects_other -%}
-              {{ (e.side_effects + e.custom_effects + ([e.side_effects_other] if e.side_effects_other else [])) | join(', ') }}
+              {%- for name in e.side_effects + e.custom_effects -%}
+                {{ name }}{% set keys = e.effect_areas.get(name) %}{% if keys %} ({{ keys | areas_text }}) <button type="button" class="btn btn-ghost btn-small" data-action="view-effect-body" data-effect="{{ name }}" data-areas="{{ keys | join(' ') }}">View on Body</button>{% endif %}{% if not loop.last or e.side_effects_other %}, {% endif %}
+              {%- endfor -%}
+              {{ e.side_effects_other or '' }}
             {%- else -%}
               —
             {%- endif -%}

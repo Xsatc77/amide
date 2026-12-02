@@ -172,7 +172,7 @@ def _workout_only_views(session: Session, uid: int, entry_dates: set[date]) -> l
     for d in session.scalars(select(DoseLog).where(DoseLog.owner_id == uid, DoseLog.scheduled_date.in_(list(by_day)))):
         doses.setdefault(d.scheduled_date, []).append(_dose_dict(d))
     return [{
-        "date": day, "mood": None, "energy": None, "sleep_quality": None, "appetite": None, "side_effects": [], "custom_effects": [],
+        "date": day, "mood": None, "energy": None, "sleep_quality": None, "appetite": None, "side_effects": [], "custom_effects": [], "effect_areas": {},
         "side_effects_other": None, "notes": None, "owner_name": None, "quick_notes": [],
         "doses": doses.get(day, []), "workouts": [_workout_dict(r) for r in day_logs], "has_entry": False,
     } for day, day_logs in by_day.items()]
@@ -198,6 +198,16 @@ def _local_time_str(dt: datetime, tz_name: str | None) -> str:
     return aware.strftime("%H:%M")
 
 
+def _areas_by_effect(entry: JournalEntry) -> dict[str, list[str]]:
+    """The marked body areas of each side effect on `entry`: {side effect name: [area keys in the area list's order]}."""
+    from app.journal.body_areas import AREAS
+    order = {a.key: i for i, a in enumerate(AREAS)}
+    out: dict[str, list[str]] = {}
+    for m in entry.effect_areas:
+        out.setdefault(m.effect, []).append(m.area)
+    return {effect: sorted(keys, key=lambda k: order.get(k, len(order))) for effect, keys in out.items()}
+
+
 def _entry_view(entry: JournalEntry, doses: list[dict], workouts: list[dict], owner_name: str | None = None,
                 viewer_tz: str | None = None) -> dict:
     return {
@@ -209,6 +219,7 @@ def _entry_view(entry: JournalEntry, doses: list[dict], workouts: list[dict], ow
         "side_effects": [se.side_effect.value for se in entry.side_effects],
         "custom_effects": sorted(c.name for c in entry.custom_effects),
         "side_effects_other": entry.side_effects_other,
+        "effect_areas": _areas_by_effect(entry),
         "notes": entry.notes,
         "owner_name": owner_name,
         "quick_notes": [
@@ -289,7 +300,7 @@ def journal_tab_context(session: Session, viewer_uid: int, form_date: date | Non
         logs_by_day.setdefault(r.scheduled_date, []).append(_dose_dict(r))
     for day in sorted((d for d in set(due_map) | set(logs_by_day) if d < today and d not in own_days), reverse=True):
         logged = logs_by_day.get(day, [])
-        views.append({"date": day, "mood": None, "energy": None, "sleep_quality": None, "appetite": None, "side_effects": [], "custom_effects": [],
+        views.append({"date": day, "mood": None, "energy": None, "sleep_quality": None, "appetite": None, "side_effects": [], "custom_effects": [], "effect_areas": {},
                       "side_effects_other": None, "notes": None, "owner_name": None, "quick_notes": [], "doses": logged, "workouts": [],
                       "photos": [], "has_entry": False, "due": due_map.get(day, [])})
     views.sort(key=lambda v: v["date"], reverse=True)

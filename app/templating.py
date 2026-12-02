@@ -111,6 +111,7 @@ templates.env.filters["titled"] = title_case
 templates.env.filters["mg"] = mg
 templates.env.filters["shortdate"] = shortdate
 templates.env.filters["dose_num"] = lambda v: f"{v:g}"
+templates.env.filters["areas_text"] = __import__("app.journal.body_areas", fromlist=["describe"]).describe
 templates.env.filters["goal_label"] = lambda slug: GOALS_BY_SLUG[slug].label if slug in GOALS_BY_SLUG else slug
 
 
