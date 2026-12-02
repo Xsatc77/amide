@@ -222,7 +222,7 @@ def test_bad_plans_are_refused_before_anything_changes(client, db, me, world):
 def test_describe_lists_sections_with_what_this_person_may_do(client, db, me, world):
     archive = export(db, me, ["journal", "vendors", "profile"])
     mine = {d["key"]: d for d in loader.describe(archive, username_key="tester", is_admin=False)}
-    assert mine["journal"]["modes"] == ["add", "replace"] and mine["journal"]["rows"] == 3
+    assert mine["journal"]["modes"] == ["add", "replace"] and mine["journal"]["rows"] == 4
     assert mine["vendors"]["allowed"] is False and mine["vendors"]["modes"] == []
     assert mine["profile"]["modes"] == ["replace"]
     admin = {d["key"]: d for d in loader.describe(archive, username_key="tester", is_admin=True)}
@@ -273,6 +273,6 @@ def test_attached_files_are_stored_under_new_names_with_a_safe_extension(client,
 def test_describe_says_how_many_current_rows_replace_would_delete(client, db, me, world):
     archive = export(db, me, ["inventory", "journal", "profile", "vendors"])
     listed = {d["key"]: d for d in loader.describe(archive, username_key="tester", is_admin=True, session=db, uid=me)}
-    assert listed["inventory"]["current"] == 5 and listed["journal"]["current"] == 3
+    assert listed["inventory"]["current"] == 5 and listed["journal"]["current"] == 4
     assert listed["profile"]["current"] is None and listed["vendors"]["current"] is None
     assert all(d["current"] is None for d in loader.describe(archive, username_key="tester", is_admin=True))

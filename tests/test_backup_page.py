@@ -126,7 +126,7 @@ def test_opening_a_file_shows_what_is_inside_and_changes_nothing(client, db, me,
     text = text_of(page)
     assert "What Is In This File" in text and "Inventory" in text and "Journal" in text and "Made by" in text
     assert "Restore everything" not in text and 'name="token"' in text
-    assert "Replace deletes your 5 current rows" in text and "Replace deletes your 3 current rows" in text
+    assert "Replace deletes your 5 current rows" in text and "Replace deletes your 4 current rows" in text
     assert person_counts(db, me) == before
 
 

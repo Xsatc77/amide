@@ -9,7 +9,7 @@ from app import config
 from app.backup import sections as reg
 from app.models import (
     ActiveVial, BodyMeasurement, ContactMethodType, DispensingMethod, DoseLog, DoseStatus, DoseUnit, FitnessTestExerciseName,
-    FitnessTestResult, InventoryItem, JournalEntry, JournalEntrySideEffect, JournalQuickNote, JournalSideEffect, LabMarker,
+    FitnessTestResult, InventoryItem, JournalEffectArea, JournalEntry, JournalEntrySideEffect, JournalQuickNote, JournalSideEffect, LabMarker,
     LabPanel, LabResult, Order, OrderItem, Peptide, PeptideSource, PriceList, PriceListItem, Protocol, ProtocolItem, Route, Sale,
     TimeOfDay, Vendor, VendorContact, VendorWallet, Warehouse, WarehouseSource, WaterLog, WorkoutExercise, WorkoutExerciseLog,
     WorkoutLog, WorkoutPlan, WorkoutPlanDay, WorkoutSource,
@@ -83,6 +83,7 @@ def seed_world(db, uid: int, tag: str = "A") -> dict:
     db.add(WaterLog(owner_id=uid, logged_at=datetime(2026, 3, 8, 9, 0), ounces=16.0))
     entry = JournalEntry(owner_id=uid, entry_date=date(2026, 3, 9), mood=4, notes=f"journal {tag}")
     entry.side_effects.append(JournalEntrySideEffect(side_effect=JournalSideEffect.HEADACHE))
+    entry.effect_areas.append(JournalEffectArea(effect="Headache", area="head"))
     entry.quick_notes.append(JournalQuickNote(noted_at=datetime(2026, 3, 9, 10, 0), text="quick"))
     db.add(entry)
     panel = LabPanel(owner_id=uid, drawn_at=date(2026, 3, 10), report_filename=write(config.LAB_REPORT_DIR, f"lab-{tag}.pdf"))
