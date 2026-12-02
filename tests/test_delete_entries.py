@@ -26,7 +26,7 @@ def clean_rows():
 
 def test_a_measurement_can_be_deleted_with_a_confirmation_and_others_cannot(client):
     with SessionLocal() as s:
-        mine = BodyMeasurement(owner_id=tester(), measured_at=datetime(2026, 9, 1, 8, 0), weight_lbs=200)
+        mine = BodyMeasurement(owner_id=tester(), measured_at=datetime.now() - timedelta(days=1), weight_lbs=200)      # recent: the page lists only the last months by default
         s.add(mine)
         s.commit()
         mid = mine.id
