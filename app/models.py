@@ -1363,6 +1363,8 @@ class JournalEntry(Base):
         back_populates="entry", cascade="all, delete-orphan")
     custom_effects: Mapped[list["JournalEntryCustomEffect"]] = relationship(
         back_populates="entry", cascade="all, delete-orphan")
+    effect_areas: Mapped[list["JournalEffectArea"]] = relationship(
+        back_populates="entry", cascade="all, delete-orphan")
     quick_notes: Mapped[list["JournalQuickNote"]] = relationship(
         back_populates="entry", cascade="all, delete-orphan", order_by="JournalQuickNote.noted_at")
     photos: Mapped[list["JournalPhoto"]] = relationship(
@@ -1440,6 +1442,19 @@ class JournalEntrySideEffect(Base):
     side_effect: Mapped[JournalSideEffect] = mapped_column(_enum_column(JournalSideEffect))
 
     entry: Mapped["JournalEntry"] = relationship(back_populates="side_effects")
+
+
+class JournalEffectArea(Base):
+    """A body area marked for one side effect on one entry. `effect` is the side effect's name as written (a built-in value or a custom name, so removing a
+    custom effect from the list never changes past days); `area` is a key from app/journal/body_areas.py."""
+    __tablename__ = "journal_effect_areas"
+    __table_args__ = (UniqueConstraint("entry_id", "effect", "area", name="uq_journal_effect_area"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("journal_entries.id", ondelete="CASCADE"), index=True)
+    effect: Mapped[str] = mapped_column(String(40))
+    area: Mapped[str] = mapped_column(String(40))
+
+    entry: Mapped["JournalEntry"] = relationship(back_populates="effect_areas")
 
 
 class JournalQuickNote(Base):

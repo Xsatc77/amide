@@ -108,9 +108,10 @@ SECTIONS: dict[str, Section] = {s.key: s for s in (
         Tbl("journal_entry_side_effects", f"entry_id IN ({_ENTRIES})"),
         Tbl("journal_custom_effects", "owner_id = :uid"),
         Tbl("journal_entry_custom_effects", f"entry_id IN ({_ENTRIES})"),
+        Tbl("journal_effect_areas", f"entry_id IN ({_ENTRIES})"),
         Tbl("journal_quick_notes", f"entry_id IN ({_ENTRIES})"),
         Tbl("journal_photos", f"entry_id IN ({_ENTRIES})", file=("filename", "journal_photos"), file_required=True, share_drop=True)),
-        help="Daily entries, side effects, quick notes and the photos kept with a day. Photos are never offered in a Share file."),
+        help="Daily entries, side effects (and where on the body each is felt), quick notes and the photos kept with a day. Photos are never offered in a Share file."),
     Section("labs", "Labs", PERSON, (
         Tbl("lab_panels", "owner_id = :uid", file=("report_filename", "lab_reports")),
         Tbl("lab_results", "panel_id IN (SELECT id FROM lab_panels WHERE owner_id = :uid)")),
