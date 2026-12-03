@@ -8,8 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     AMIDE_WATCHER_HOME=/watcher-data
 
-# zlib1g is upgraded so the image takes the Debian security update of it even when the pinned base image is older.
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g && rm -rf /var/lib/apt/lists/*
+# zlib1g and libzstd1 are upgraded so the image takes the Debian security update of it even when the pinned base image is older.
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 # From the hash-pinned lock (requirements-watcher.lock, made by tools/make_lock.py). pyaes (a Telethon dependency) ships only as a

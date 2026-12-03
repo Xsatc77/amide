@@ -9,8 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AMIDE_DATA_DIR=/data
 
 # OCR for scanned price lists (RapidOCR -> OpenCV, the headless build) needs this one system library on the slim image.
-# zlib1g is named so the image takes the Debian security update of it even when the pinned base image is older.
-RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 zlib1g && rm -rf /var/lib/apt/lists/*
+# zlib1g and libzstd1 are named so the image takes the Debian security update of it even when the pinned base image is older.
+RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 zlib1g libzstd1 && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 # Every package comes from the hash-pinned lock (requirements.lock, made by tools/make_lock.py): pip refuses anything whose hash differs.
