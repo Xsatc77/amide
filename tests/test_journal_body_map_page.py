@@ -74,3 +74,15 @@ def test_the_map_uses_the_viewers_outline(client, db, me):
         with SessionLocal() as s:
             s.get(User, me).sex = None
             s.commit()
+
+
+def test_the_map_draws_both_side_profiles_the_right_one_mirrored(client, db, me):
+    editor = dialog(page(client), "effect-body-dialog")
+    assert 'data-view="left_side"' in editor and 'data-view="right_side"' in editor
+    left, right = editor.split('data-view="left_side"')[1].split('data-view="right_side"')
+    assert "scale(-1 1)" not in left and "scale(-1 1)" in right.split("</svg>")[0]
+
+
+def test_a_rib_mark_is_saved_and_named(client, db, me):
+    client.post("/journal/entries", data={"side_effects": "Headache", "areas": ["side_lower_ribs_r@Headache"]})
+    assert "Right Lower Ribs" in page(client)

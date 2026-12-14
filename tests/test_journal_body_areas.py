@@ -10,9 +10,13 @@ FRONT = [
     "Left Thigh", "Right Thigh", "Left Knee", "Right Knee", "Left Shin", "Right Shin", "Left Foot", "Right Foot",
 ]
 BACK = [
-    "Back of Head", "Back of Neck", "Upper Back", "Lower Back", "Left Back of Arm", "Right Back of Arm", "Left Glute", "Right Glute",
-    "Left Back of Thigh", "Right Back of Thigh", "Left Calf", "Right Calf",
+    "Back of Head", "Back of Neck", "Upper Back", "Lower Back", "Left Back of Shoulder", "Right Back of Shoulder", "Left Back of Upper Arm",
+    "Right Back of Upper Arm", "Left Back of Elbow", "Right Back of Elbow", "Left Back of Forearm", "Right Back of Forearm", "Left Back of Hand",
+    "Right Back of Hand", "Left Glute", "Right Glute", "Left Back of Thigh", "Right Back of Thigh", "Left Calf", "Right Calf",
+    "Left Heel", "Right Heel",
 ]
+SIDE = ["Side of Head", "Side of Neck", "Underarm", "Upper Ribs", "Lower Ribs", "Waist", "Side of Hip", "Outer Thigh", "Outer Knee",
+        "Outer Lower Leg", "Ankle and Foot"]
 
 
 def test_keys_are_unique_lowercase_slugs():
@@ -61,3 +65,16 @@ def test_describe_orders_by_the_list_and_skips_unknown_keys():
 
 def test_area_label_of_an_unknown_key_is_the_key():
     assert area_label("knee_l") == "Left Knee" and area_label("nope") == "nope"
+
+
+def test_each_side_view_has_its_zones_with_ribs():
+    for view, who in (("left_side", "Left"), ("right_side", "Right")):
+        assert [a.label for a in AREAS if a.view == view] == [f"{who} {name}" for name in SIDE]
+
+
+def test_the_back_of_the_arm_is_split_so_each_part_can_be_pinpointed():
+    for side in ("l", "r"):
+        parts = [next(a for a in AREAS if a.key == f"{key}_{side}") for key in ("back_shoulder", "back_of_arm", "back_of_elbow", "back_of_forearm", "back_of_hand")]
+        assert all(a.shape[0] == "rect" for a in parts)
+        for above, below in zip(parts, parts[1:]):
+            assert above.shape[2] + above.shape[4] <= below.shape[2], (above.key, below.key)

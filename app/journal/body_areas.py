@@ -1,7 +1,8 @@
 """The fixed, named body areas a journal side effect can be marked on, with the shape each is drawn as.
 
 Shapes are in the 320 x 440 space of the traced body outline (`_silhouette_shape` in app/routers/measurements.py) and are clipped to that outline
-when drawn, so a rectangle that spills past the body never shows. "Left" and "Right" are the person's own sides: on the front view the person's left is
+when drawn, so a rectangle that spills past the body never shows. The two side views share one profile outline (SIDE_PATH, facing left), drawn
+mirrored for the right side; the arm is left off it so the ribs can be tapped. "Left" and "Right" are the person's own sides: on the front view the person's left is
 the viewer's right (larger x); on the back view it is the viewer's left (smaller x).
 """
 
@@ -16,7 +17,7 @@ CENTRE = 320                                  # mirroring x about the outline's 
 class Area:
     key: str
     label: str
-    view: str                                 # "front", "back" or "whole"
+    view: str                                 # "front", "back", "left_side", "right_side" or "whole"
     shape: tuple                              # ("rect", x, y, w, h) | ("ellipse", cx, cy, rx, ry) | ("poly", "x,y x,y ...") | ("none",)
 
 
@@ -43,6 +44,24 @@ def _back(key: str, label: str, shape: tuple) -> list[Area]:
     return _pair("back", key, label, shape, False)
 
 
+SIDE_PATH = (                                 # a person seen from their left, facing left, without the arm
+    "M168,8 C188,8 198,22 196,40 C195,52 188,58 184,62 L184,76 C196,86 204,104 204,124 C204,146 191,166 190,186 C189,198 205,212 206,232 "
+    "C207,250 196,262 192,272 C190,296 184,316 180,338 C182,352 188,366 186,384 C184,398 176,408 176,418 L178,430 C178,436 170,438 160,438 "
+    "L120,438 C110,438 110,429 120,426 L146,414 C148,396 150,372 150,354 C148,342 148,332 150,322 C146,300 136,272 136,246 "
+    "C135,228 140,214 140,200 C138,180 142,160 140,140 C136,126 130,114 131,102 C134,88 144,80 150,74 L150,66 C140,66 131,62 131,54 "
+    "L129,47 L122,43 L130,32 C130,18 146,8 168,8 Z")
+
+# The side zones, top to bottom: (key, name, y, height); each is as wide as the box and clipped to the profile.
+_SIDE_ZONES = (("head", "Side of Head", 4, 58), ("neck", "Side of Neck", 62, 18), ("underarm", "Underarm", 80, 26),
+               ("upper_ribs", "Upper Ribs", 106, 30), ("lower_ribs", "Lower Ribs", 136, 30), ("waist", "Waist", 166, 38),
+               ("hip", "Side of Hip", 204, 44), ("thigh", "Outer Thigh", 248, 74), ("knee", "Outer Knee", 322, 32),
+               ("lower_leg", "Outer Lower Leg", 354, 54), ("foot", "Ankle and Foot", 408, 32))
+
+
+def _side(view: str, suffix: str, who: str) -> list[Area]:
+    return [Area(f"side_{key}_{suffix}", f"{who} {name}", view, ("rect", 100, y, 120, h)) for key, name, y, h in _SIDE_ZONES]
+
+
 AREAS: tuple[Area, ...] = tuple(
     [Area("head", "Head", "front", ("rect", 140, 4, 40, 24)),
      Area("face", "Face", "front", ("rect", 140, 28, 40, 32)),
@@ -62,12 +81,18 @@ AREAS: tuple[Area, ...] = tuple(
     + _front("foot", "Foot", ("rect", 160, 416, 46, 24))
     + [Area("back_of_head", "Back of Head", "back", ("rect", 140, 4, 40, 56)),
        Area("back_of_neck", "Back of Neck", "back", ("rect", 146, 60, 28, 20)),
-       Area("upper_back", "Upper Back", "back", ("rect", 108, 76, 104, 62)),
+       Area("upper_back", "Upper Back", "back", ("rect", 124, 76, 72, 62)),
        Area("lower_back", "Lower Back", "back", ("rect", 124, 138, 72, 74))]
-    + _back("back_of_arm", "Back of Arm", ("poly", "214,96 236,100 236,262 202,262 196,164 210,132 214,96"))
+    + _back("back_shoulder", "Back of Shoulder", ("rect", 196, 72, 36, 40))
+    + _back("back_of_arm", "Back of Upper Arm", ("rect", 196, 112, 38, 46))        # the key predates the split: it was the whole back of the arm
+    + _back("back_of_elbow", "Back of Elbow", ("rect", 198, 158, 38, 22))
+    + _back("back_of_forearm", "Back of Forearm", ("rect", 198, 180, 38, 50))
+    + _back("back_of_hand", "Back of Hand", ("rect", 198, 230, 38, 30))
     + _back("glute", "Glute", ("rect", 160, 212, 50, 40))
     + _back("back_of_thigh", "Back of Thigh", ("rect", 160, 252, 46, 88))
     + _back("calf", "Calf", ("rect", 160, 340, 46, 76))
+    + _back("heel", "Heel", ("rect", 160, 416, 46, 24))
+    + _side("left_side", "l", "Left") + _side("right_side", "r", "Right")
     + [Area(WHOLE_BODY, "Whole Body", "whole", ("none",))]
 )
 

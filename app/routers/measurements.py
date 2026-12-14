@@ -17,6 +17,7 @@ from app.measurements import scale_view
 from app.measurements.calculations import bmi, body_fat_pct, water_goal_oz, water_pace
 from app.food import usda
 from app.sharing import accepted_owner_ids
+from app.journal.body_areas import SIDE_PATH
 from app.models import FoodLog, WaterLog, BodyMeasurement, DietPreset, Food, LoginSession, MacroGoal, Share, ShareCategory, User
 from app.routers import journal, labs
 from app.templating import templates
@@ -346,7 +347,7 @@ def _silhouette_shape(sex: str | None) -> dict:
         right = landmarks[loc]
         points[loc] = {"l": (_mirror(right[0]), right[1]), "r": right}
 
-    return {"body_path": path, "points": points, "label_slots": _LABEL_SLOTS}
+    return {"body_path": path, "side_path": SIDE_PATH, "points": points, "label_slots": _LABEL_SLOTS}
 
 
 def _nutrition_range(session: Session, uid: int, window_start: date | None, as_of: date) -> dict | None:

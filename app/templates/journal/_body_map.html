@@ -1,14 +1,17 @@
-{# A front and a back body outline with one shape per named area (app/journal/body_areas.py), each clipped to the traced outline.
+{# Front, back and both side outlines with one shape per named area (app/journal/body_areas.py), each clipped to its outline.
    `interactive`: the areas are buttons (the entry form's popup); otherwise they are plain shapes (the read-only popup and the over-time picture).
    `counts`: optional {area key: days}; an area with a count is shaded by it and says so in its tooltip. #}
 {% macro body_map(areas, shape, prefix, interactive=false, counts=none) %}
 {% set most = (counts.values() | max) if counts else 0 %}
 <div class="body-map{{ ' body-map-edit' if interactive }}" data-body-map>
-  {% for view, title in (('front', 'Front'), ('back', 'Back')) %}
+  {% for view, title in (('front', 'Front'), ('back', 'Back'), ('left_side', 'Left Side'), ('right_side', 'Right Side')) %}
+  {% set side = view.endswith('_side') %}
+  {% set outline = shape.side_path if side else shape.body_path %}
   <figure class="body-map-view">
     <figcaption>{{ title }}</figcaption>
     <svg viewBox="0 0 320 440" class="body-silhouette body-map-svg" data-view="{{ view }}" role="group" aria-label="{{ title }} of the body">
-      <defs><clipPath id="{{ prefix }}-clip-{{ view }}"><path d="{{ shape.body_path }}"></path></clipPath></defs>
+      <defs><clipPath id="{{ prefix }}-clip-{{ view }}"><path d="{{ outline }}"></path></clipPath></defs>
+      <g{% if view == 'right_side' %} transform="translate(320 0) scale(-1 1)"{% endif %}>
       <g clip-path="url(#{{ prefix }}-clip-{{ view }})">
         {% for a in areas if a.view == view %}
         {% set n = counts.get(a.key, 0) if counts else 0 %}
@@ -19,7 +22,9 @@
         {% elif a.shape[0] == 'poly' %}<polygon {{ attrs }} points="{{ a.shape[1] }}">{{ tip }}</polygon>{% endif %}
         {% endfor %}
       </g>
-      <path d="{{ shape.body_path }}" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"></path>
+      <path d="{{ outline }}" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"></path>
+      {% if side %}<path class="body-ribs" d="M194,108 Q166,104 140,126 M197,120 Q166,118 141,142 M196,132 Q168,132 143,156 M193,144 Q170,146 147,166" pointer-events="none"></path>{% endif %}
+      </g>
     </svg>
   </figure>
   {% endfor %}
