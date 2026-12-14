@@ -7,8 +7,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from app.models import WEEKDAY_LETTERS, Frequency, TimeOfDay
+from app.protocols import hold
 from app.protocols.repeat import item_in_run, item_shift
-from app.protocols.status import current_step, current_week, is_cycled_off
+from app.protocols.status import current_week, is_cycled_off
 
 
 @dataclass
@@ -68,11 +69,7 @@ def is_due(item, start: date, day: date, shift: int = 0) -> bool:
 
 
 def _due_item(p, item, day: date) -> DueItem:
-    dose, step_no = item.dose, None
-    if p.titration_enabled and item.steps:
-        step = current_step(item.steps, current_week(p.start_date, day))
-        if step is not None:
-            dose, step_no = step.dose, item.steps.index(step) + 1
+    dose, step_no = hold.dose_on(p, item, day)
     return DueItem(
         peptide=item.peptide.name, peptide_id=item.peptide_id, protocol_item_id=item.id, dose=dose,
         unit=item.dose_unit.value, step=step_no,

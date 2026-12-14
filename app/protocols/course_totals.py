@@ -12,8 +12,8 @@ from datetime import timedelta
 from app.calculator import units as unit_math
 from app.calendar.schedule import is_due
 from app.models import Frequency, Medium, PurchasingUnit
+from app.protocols import hold
 from app.protocols.repeat import item_shift
-from app.protocols.status import current_step, current_week
 
 _BAC_WATER_ML_PER_VIAL = 1.5
 # A course longer than this isn't a realistic protocol -- cap it so a stray far-future end_date
@@ -43,13 +43,7 @@ def _days(first, last):
 
 
 def _effective_dose(item, protocol, day):
-    # Mirrors app/calendar/schedule.py's _due_item: titration only applies when the protocol has
-    # it enabled, even if the item happens to carry step rows.
-    if protocol.titration_enabled and item.steps:
-        step = current_step(item.steps, current_week(protocol.start_date, day))
-        if step is not None:
-            return step.dose
-    return item.dose
+    return hold.dose_on(protocol, item, day)[0]
 
 
 def _as_needed_total(item, inventory_by_id: dict) -> ItemTotal:

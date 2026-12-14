@@ -31,7 +31,8 @@ from app.protocols import alerts as alerts_mod
 from app.protocols import premade, switching, transfer
 from app.protocols.tiers import builder_tiers
 from app.protocols.titration import ramp
-from app.protocols.status import Status, current_step, current_week, day_number, protocol_status
+from app.protocols import hold as titration_hold
+from app.protocols.status import Status, current_week, day_number, protocol_status
 from app.templating import templates
 from app.routers._ints import parse_int
 
@@ -96,16 +97,21 @@ def describe_item(item: ProtocolItem) -> str:
     return " · ".join(parts)
 
 
-def _step_text(item: ProtocolItem, week: int | None) -> str | None:
-    step = current_step(item.steps, week)
-    if step is None:
+def _step_text(protocol: Protocol, item: ProtocolItem, today: date) -> str | None:
+    week = current_week(protocol.start_date, today)
+    dose, number = titration_hold.dose_on(protocol, item, today)
+    if week is None or number is None:
         return None
-    number = item.steps.index(step) + 1
-    return f"Week {week} · step {number}: {_amount(step.dose, item.dose_unit)}"
+    held = titration_hold.open_hold(item)
+    return f"Week {week} · step {number}: {_amount(dose, item.dose_unit)}" + (" · Held" if held else "")
+
+
+def _hold_note(protocol: Protocol, item: ProtocolItem) -> str | None:
+    dose = titration_hold.missed_last_step(protocol, item)
+    return f"Because of a hold, {dose} now falls past the end date." if dose else None
 
 
 def _view(p: Protocol, today: date, owner_name: str | None = None, inventory=None) -> dict:
-    week = current_week(p.start_date, today)
     return {
         "p": p,
         "status": protocol_status(p, today),
@@ -116,7 +122,8 @@ def _view(p: Protocol, today: date, owner_name: str | None = None, inventory=Non
                 "name": it.peptide.name,
                 "dose_set": it.dose is not None,
                 "desc": describe_item(it),
-                "step": _step_text(it, week) if p.titration_enabled else None,
+                "step": _step_text(p, it, today) if p.titration_enabled else None,
+                "hold_note": _hold_note(p, it),
                 "line": it,
                 "switch": switching.options(it, inventory) if inventory else [],
             }
@@ -398,6 +405,7 @@ def save_protocol(session: Session, p: Protocol, parsed: ParsedProtocol) -> Prot
         p.anchor_start, p.run_number = None, 1
 
     logs_by_old_key: dict[tuple[int, TimeOfDay], list[int]] = {}
+    held = titration_hold.snapshot(p.items) if p.id is not None else []        # the lines are rebuilt below; a hold stays with its medicine
     if p.id is not None:
         old_key_by_item_id = {it.id: (it.peptide_id, it.time_of_day) for it in p.items}
         if old_key_by_item_id:
@@ -431,6 +439,8 @@ def save_protocol(session: Session, p: Protocol, parsed: ParsedProtocol) -> Prot
         )
         p.items.append(new_item)
         new_items.append(new_item)
+
+    titration_hold.carry_over(held, new_items, clock.today())
 
     if logs_by_old_key:
         session.flush()  # new_items need real, persisted ids before DoseLog rows can point at them

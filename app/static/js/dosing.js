@@ -104,3 +104,9 @@
     });
   }
 })();
+
+// Today view: the Hold button opens that medicine's list of titration doses.
+(() => {
+  document.querySelectorAll('[data-action="open-hold"]').forEach((btn) => btn.addEventListener("click", () => document.getElementById(btn.dataset.dialog).showModal()));
+  document.querySelectorAll('[data-action="close-hold"]').forEach((btn) => btn.addEventListener("click", () => btn.closest("dialog").close()));
+})();

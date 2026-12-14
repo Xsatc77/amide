@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.calculator import units as unit_math
 from app.models import ActiveVial, Frequency, InventoryItem, Protocol, ProtocolItem
-from app.protocols.status import Status, current_step, current_week, protocol_status
+from app.protocols import hold
+from app.protocols.status import Status, protocol_status
 
 ALERT_DAYS = 14                      # a dashboard alert when the stock runs out within this many days
 
@@ -35,11 +36,7 @@ def _doses_per_day(item: ProtocolItem) -> float | None:
 
 
 def _dose_now(item: ProtocolItem, protocol: Protocol, today: date) -> float | None:
-    if protocol.titration_enabled and item.steps:
-        step = current_step(item.steps, current_week(protocol.start_date, today))
-        if step is not None:
-            return step.dose
-    return item.dose
+    return hold.dose_on(protocol, item, today)[0]
 
 
 def runs_out(session: Session, uid: int, today: date) -> dict[int, RunOut]:

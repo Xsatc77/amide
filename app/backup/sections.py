@@ -79,8 +79,9 @@ SECTIONS: dict[str, Section] = {s.key: s for s in (
         Tbl("protocol_items", f"protocol_id IN ({_PROTOCOLS})"),
         Tbl("titration_steps", f"protocol_item_id IN ({_PROTOCOL_ITEMS})"),
         Tbl("protocol_item_cycle_offs", f"protocol_item_id IN ({_PROTOCOL_ITEMS})"),
+        Tbl("titration_holds", f"protocol_item_id IN ({_PROTOCOL_ITEMS})"),
         Tbl("dose_logs", "owner_id = :uid", share_drop=True)),
-        shareable=True, help="Protocols with their items, titration and cycle-off weeks, and your dose logs."),
+        shareable=True, help="Protocols with their items, titration, holds and cycle-off weeks, and your dose logs."),
     Section("workouts", "Workouts", PERSON, (
         Tbl("workout_plans", "owner_id = :uid", file=("source_pdf_filename", "workout_pdfs"),
             share_null=("source_pdf_filename",)),

@@ -30,12 +30,12 @@
 <div class="empty"><p><strong>Nothing due today.</strong></p></div>
 {% else %}
 <div class="table-wrap">
-<table class="inv-table">
+<table class="inv-table today-table">
   <thead><tr><th>Peptide</th><th>Dose</th><th>Time</th><th>Route</th><th></th></tr></thead>
   <tbody>
     {% for occ, item in due %}
     <tr id="dose-{{ item.protocol_item_id }}">
-      <td>{{ item.peptide }}{% if item.step %} <span class="tag">Step {{ item.step }}</span>{% endif %}</td>
+      <td><div>{{ item.peptide }}{% if item.step %} <span class="tag">Step {{ item.step }}</span>{% endif %}{% set h = holds.get(item.protocol_item_id) %}{% if h and h.held_since %} <span class="tag">Held</span><div class="muted small">Since {{ h.held_since | shortdate }}</div>{% endif %}</div></td>
       <td>{{ item.dose }} {{ item.unit }}{% if item.protocol_item_id in volume_text %}<div class="muted small">{{ volume_text[item.protocol_item_id] }}</div>{% endif %}</td>
       <td>{{ item.time_of_day.label }}</td>
       <td>{{ item.route }}</td>
@@ -58,6 +58,30 @@
           <button type="submit" class="btn btn-primary" data-action="log-dose">Log dose</button>
           {% endif %}
         </form>
+        {% set h = holds.get(item.protocol_item_id) %}
+        {% if h and h.held_since %}
+        <form method="post" action="/today/continue" class="inline">
+          <input type="hidden" name="protocol_id" value="{{ occ.protocol_id }}">
+          <input type="hidden" name="protocol_item_id" value="{{ item.protocol_item_id }}">
+          <button type="submit" class="btn">Continue Titration</button>
+        </form>
+        {% elif h %}
+        <button type="button" class="btn" data-action="open-hold" data-dialog="hold-{{ item.protocol_item_id }}">Hold</button>
+        <dialog id="hold-{{ item.protocol_item_id }}" class="dialog" data-hold-dialog>
+          <header class="dialog-head">
+            <h2>Hold {{ item.peptide }} At</h2>
+            <button type="button" class="btn btn-ghost btn-icon" data-action="close-hold" aria-label="Close">×</button>
+          </header>
+          <form method="post" action="/today/hold" class="hold-options">
+            <input type="hidden" name="protocol_id" value="{{ occ.protocol_id }}">
+            <input type="hidden" name="protocol_item_id" value="{{ item.protocol_item_id }}">
+            {% for o in h.options %}
+            <button type="submit" name="step" value="{{ o.number }}" class="btn{{ ' btn-primary' if o.current }}"><strong>{{ o.dose }}</strong> <span class="small">{{ o.weeks }}{{ ' · Current' if o.current }}</span></button>
+            {% endfor %}
+          </form>
+          <footer class="dialog-foot"><button type="button" class="btn" data-action="close-hold">Cancel</button></footer>
+        </dialog>
+        {% endif %}
         <form method="post" action="/today/skip" class="inline">
           <input type="hidden" name="protocol_id" value="{{ occ.protocol_id }}">
           <input type="hidden" name="protocol_item_id" value="{{ item.protocol_item_id }}">

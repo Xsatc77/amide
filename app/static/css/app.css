@@ -1898,3 +1898,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .journal-area-filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 8px; }
 .journal-area-filter .field { margin: 0; min-width: 160px; }
 .area-count-list { columns: 2; margin: 8px 0 0; }
+
+.hold-options { display: flex; flex-direction: column; gap: .5rem; padding: 1rem; }
+.today-table td:last-child { flex-wrap: wrap; justify-content: flex-end; }

@@ -10,7 +10,7 @@ from app.backup import sections as reg
 from app.models import (
     ActiveVial, BodyMeasurement, ContactMethodType, DispensingMethod, DoseLog, DoseStatus, DoseUnit, FitnessTestExerciseName,
     FitnessTestResult, InventoryItem, JournalEffectArea, JournalEntry, JournalEntrySideEffect, JournalQuickNote, JournalSideEffect, LabMarker,
-    LabPanel, LabResult, Order, OrderItem, Peptide, PeptideSource, PriceList, PriceListItem, Protocol, ProtocolItem, Route, Sale,
+    LabPanel, LabResult, Order, OrderItem, Peptide, PeptideSource, PriceList, PriceListItem, Protocol, ProtocolItem, Route, Sale, TitrationHold,
     TimeOfDay, Vendor, VendorContact, VendorWallet, Warehouse, WarehouseSource, WaterLog, WorkoutExercise, WorkoutExerciseLog,
     WorkoutLog, WorkoutPlan, WorkoutPlanDay, WorkoutSource,
 )
@@ -56,7 +56,8 @@ def seed_world(db, uid: int, tag: str = "A") -> dict:
     w["item"], w["order"], w["vial"] = item, order, vial
 
     protocol = Protocol(owner_id=uid, name=f"Stack {tag}", start_date=date(2026, 3, 3))
-    protocol.items.append(ProtocolItem(peptide_id=peptide.id, inventory_item_id=item.id))
+    protocol.items.append(ProtocolItem(peptide_id=peptide.id, inventory_item_id=item.id,
+                                        holds=[TitrationHold(start_date=date(2026, 3, 10), end_date=date(2026, 3, 17), dose=5.0, resume_day=7)]))
     db.add(protocol)
     db.flush()
     db.add(DoseLog(owner_id=uid, protocol_id=protocol.id, protocol_item_id=protocol.items[0].id, active_vial_id=vial.id,

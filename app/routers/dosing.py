@@ -17,7 +17,7 @@ from app.dosing.site import eligible_sites, recommend
 from app.inventory import consumption, unit_use
 from app.models import TIME_ORDER, ActiveVial, DispensingMethod, DoseLog, DoseStatus, DoseUnit, InjectionSite, InventoryItem, Medium, Protocol, ProtocolItem, User
 from app.protocols import repeat
-from app.protocols.status import current_step, current_week
+from app.protocols import hold as titration_hold
 from app.routers.protocols import get_today
 from app.auth.deps import current_user_id
 from app.templating import templates
@@ -108,16 +108,8 @@ def _last_dose_for_peptide(session: Session, uid: int, peptide_id: int) -> str |
 
 
 def _effective_dose(item: ProtocolItem, protocol: Protocol, day: date) -> tuple[float | None, int | None]:
-    """The titration-adjusted dose for `item` on `day`, computed the same way
-    app.calendar.schedule._due_item() computes DueItem.dose for display -- falls back to the
-    item's own base dose when titration isn't enabled on its protocol or no step applies for that
-    date. Returns (dose, step_number)."""
-    dose, step_no = item.dose, None
-    if protocol.titration_enabled and item.steps:
-        step = current_step(item.steps, current_week(protocol.start_date, day))
-        if step is not None:
-            dose, step_no = step.dose, item.steps.index(step) + 1
-    return dose, step_no
+    """The dose for `item` on `day` (titration and holds included), the same as the schedule shows. Returns (dose, step_number)."""
+    return titration_hold.dose_on(protocol, item, day)
 
 
 def _existing_log(session: Session, uid: int, protocol_item_id: int, scheduled_date: date) -> DoseLog | None:
@@ -307,6 +299,15 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
                 "recommended": recommend(last, item.route.lower()).value if recommend(last, item.route.lower()) else None,
             }
 
+    holds = {}                                            # protocol line -> its Hold / Continue Titration controls, for titrated lines
+    for occ, item in due:
+        pi = protocol_items_by_id.get(item.protocol_item_id)
+        protocol = next(p for p in protocols if p.id == occ.protocol_id)
+        if pi is None or not (protocol.titration_enabled and pi.steps):
+            continue
+        held = titration_hold.open_hold(pi)
+        holds[pi.id] = {"held_since": held.start_date if held else None, "options": [] if held else titration_hold.options(protocol, pi, today)}
+
     volume_text = {}
     reconstitute_urls = {}                                # protocol line -> the calculator link, for a powder with stock but no mixed vial yet
     for occ, item in due:
@@ -342,7 +343,7 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
             empty_vial = {"id": v.id, "item_name": v.inventory_item.name if v.inventory_item else "This vial"}
 
     return templates.TemplateResponse(request, "dosing/today.html", {
-        "due": due, "today": today, "today_iso": today.isoformat(), "site_data": site_data,
+        "holds": holds, "due": due, "today": today, "today_iso": today.isoformat(), "site_data": site_data,
         "volume_text": volume_text, "reconstitute_urls": reconstitute_urls, "syringe_units": syringe_units, "empty_vial": empty_vial, "workout_days_due": workout_days_due, "workout_move_dates": workout_move_dates, "workouts_coming_up": workout_moves.coming_up(session, uid, today),
         "logged_today": todays_logs, "silhouette_shape": silhouette_shape, "syringes": syringe.options(session, uid),
     })
@@ -374,6 +375,39 @@ async def log_dose(request: Request, session: Session = Depends(get_session), ui
     if empty_vial_id is not None and not form.get("next"):
         return RedirectResponse(f"/today?empty_vial={empty_vial_id}", status_code=303)
     return RedirectResponse(_back(form), status_code=303)
+
+
+async def _titrated_item(request: Request, session: Session, uid: int):
+    """(form, protocol, item) of the titrated medicine a Hold or Continue form names; 404 when it is not this person's, 422 when it has no titration."""
+    form = await request.form()
+    protocol_id, item_id = parse_int(form.get("protocol_id", "")), parse_int(form.get("protocol_item_id", ""))
+    item = _own_protocol_item(session, protocol_id, item_id, uid) if protocol_id is not None and item_id is not None else None
+    if item is None:
+        raise HTTPException(404, "Protocol item not found")
+    protocol = session.get(Protocol, protocol_id)
+    if not (protocol.titration_enabled and item.steps):
+        raise HTTPException(422, "This medicine has no titration schedule.")
+    return form, protocol, item
+
+
+@router.post("/today/hold")
+async def hold_dose(request: Request, session: Session = Depends(get_session), today: date = Depends(get_today), uid: int = Depends(current_user_id)):
+    form, protocol, item = await _titrated_item(request, session, uid)
+    number = parse_int(form.get("step", ""))
+    if number is None or not 1 <= number <= len(item.steps):
+        raise HTTPException(422, "Choose one of the titration doses.")
+    if titration_hold.open_hold(item) is None:                                      # a double-click or a second tab changes nothing
+        titration_hold.place(protocol, item, number, today)
+        session.commit()
+    return RedirectResponse("/today", status_code=303)
+
+
+@router.post("/today/continue")
+async def continue_titration(request: Request, session: Session = Depends(get_session), today: date = Depends(get_today), uid: int = Depends(current_user_id)):
+    _form, _protocol, item = await _titrated_item(request, session, uid)
+    titration_hold.resume(item, today)
+    session.commit()
+    return RedirectResponse("/today", status_code=303)
 
 
 @router.post("/today/skip")

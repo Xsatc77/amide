@@ -32,7 +32,7 @@ from app.db import get_session
 from app.goals import GOALS_BY_SLUG
 from app.models import (
     Category, DoseUnit, Frequency, InventoryItem, LoginSession, Medium, Order, OrderItem, Protocol, ProtocolGoal, ProtocolItem,
-    ProtocolItemCycleOff, PurchasingUnit, Route, Sale, StorageLocation, TimeOfDay, TitrationStep, User,
+    ProtocolItemCycleOff, PurchasingUnit, Route, Sale, StorageLocation, TimeOfDay, TitrationHold, TitrationStep, User,
 )
 from app.routers.protocols import _find_or_create_peptide
 from app.templating import templates
@@ -89,6 +89,7 @@ def _protocol_row(p: Protocol) -> dict:
                 "time_of_day": it.time_of_day.value, "route": it.route.value, "notes": it.notes,
                 "steps": [{"start_week": s.start_week, "end_week": s.end_week, "dose": s.dose} for s in it.steps],
                 "cycle_offs": [{"start_week": c.start_week, "end_week": c.end_week} for c in it.cycle_offs],
+                "holds": [{"start_date": _iso(h.start_date), "end_date": _iso(h.end_date), "dose": h.dose, "resume_day": h.resume_day} for h in it.holds],
             }
             for it in p.items
         ],
@@ -414,6 +415,8 @@ def _import_protocol_row(session: Session, uid: int, row: dict) -> None:
                   for s in item.get("steps", [])],
             cycle_offs=[ProtocolItemCycleOff(start_week=c["start_week"], end_week=c["end_week"])
                        for c in item.get("cycle_offs", [])],
+            holds=[TitrationHold(start_date=date.fromisoformat(h["start_date"]), end_date=date.fromisoformat(h["end_date"]) if h.get("end_date") else None,
+                                 dose=h["dose"], resume_day=h["resume_day"]) for h in item.get("holds", [])],
         ))
     session.add(p)
 

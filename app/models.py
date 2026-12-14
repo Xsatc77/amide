@@ -988,6 +988,8 @@ class ProtocolItem(Base):
         cascade="all, delete-orphan", passive_deletes=True, order_by="TitrationStep.start_week")
     cycle_offs: Mapped[list["ProtocolItemCycleOff"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="ProtocolItemCycleOff.start_week")
+    holds: Mapped[list["TitrationHold"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="(TitrationHold.start_date, TitrationHold.id)", lazy="selectin")
 
 
 class TitrationStep(Base):
@@ -1003,6 +1005,18 @@ class TitrationStep(Base):
     start_week: Mapped[int] = mapped_column(Integer)
     end_week: Mapped[int | None] = mapped_column(Integer)
     dose: Mapped[float] = mapped_column(Float)
+
+
+class TitrationHold(Base):
+    """A stretch during which a titrated item stays at one step's dose (Hold, then Continue Titration). See app/protocols/hold.py."""
+    __tablename__ = "titration_holds"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    protocol_item_id: Mapped[int] = mapped_column(ForeignKey("protocol_items.id", ondelete="CASCADE"), index=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)              # the first day no longer held; empty while the hold is open
+    dose: Mapped[float] = mapped_column(Float)                       # in the item's own dose unit
+    resume_day: Mapped[int] = mapped_column(Integer)                 # days into the titration schedule to carry on from
 
 
 class ProtocolItemCycleOff(Base):
