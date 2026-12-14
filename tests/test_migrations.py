@@ -802,3 +802,35 @@ def test_0092_extends_open_bac_water_bottles_to_60_days(tmp_path):
     assert got[old] == "2026-11-30"                                    # open, still on the old 28 days: now 60
     assert got[by_hand] == "2026-10-15" and got[done] == "2026-10-29"  # a date set by hand, and a discarded bottle, are left alone
     assert got[peptide] == "2026-10-29"                                # a mixed peptide vial keeps its 28 days
+
+
+def test_0111_extends_open_bac_water_bottles_to_90_days(tmp_path):
+    db = tmp_path / "m.db"
+    command.upgrade(_cfg(db), "0110")
+    con = sqlite3.connect(db)
+    con.execute("PRAGMA foreign_keys=OFF")
+    saved_default = _insert(con, "users", username="a", username_key="a", bac_bottle_days=60)     # saving the Settings form stored the prefilled 60
+    own_choice = _insert(con, "users", username="b", username_key="b", bac_bottle_days=45)
+    bac = _insert(con, "inventory_items", category="BAC Water", owner_id=saved_default)
+    theirs = _insert(con, "inventory_items", category="BAC Water", owner_id=own_choice)
+    med = _insert(con, "inventory_items", category="Medicine", owner_id=saved_default)
+
+    def vial(item, owner, discard_by, **extra):
+        return _insert(con, "active_vials", inventory_item_id=item, owner_id=owner, date_mixed="2026-10-01", discard_by=discard_by, **extra)
+
+    old = vial(bac, saved_default, "2026-11-30")
+    by_hand = vial(bac, saved_default, "2026-10-15")
+    done = vial(bac, saved_default, "2026-11-30", discarded_at="2026-10-20 00:00:00")
+    peptide = vial(med, saved_default, "2026-11-30")
+    custom = vial(theirs, own_choice, "2026-11-30")
+    con.commit()
+    con.close()
+    command.upgrade(_cfg(db), "0111")
+    con = sqlite3.connect(db)
+    got = {i: d for i, d in con.execute("SELECT id, discard_by FROM active_vials")}
+    days = dict(con.execute("SELECT id, bac_bottle_days FROM users"))
+    con.close()
+    assert got[old] == "2026-12-30"                                    # open, still on the old 60 days: now 90 from first use
+    assert got[by_hand] == "2026-10-15" and got[done] == "2026-11-30"  # a date set by hand, and a discarded bottle, are left alone
+    assert got[peptide] == "2026-11-30" and got[custom] == "2026-11-30"  # peptides, and someone who chose their own number
+    assert days[saved_default] is None and days[own_choice] == 45      # a stored 60 goes back to "the default"; a real choice stays

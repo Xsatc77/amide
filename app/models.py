@@ -1068,7 +1068,7 @@ class User(Base):
     timezone: Mapped[str | None] = mapped_column(String(64))
     colorway: Mapped[Colorway | None] = mapped_column(_enum_column(Colorway))
     default_discard_days: Mapped[int | None] = mapped_column(Integer)
-    bac_bottle_days: Mapped[int | None] = mapped_column(Integer)                  # days an opened BAC Water bottle is good for (empty = 60)
+    bac_bottle_days: Mapped[int | None] = mapped_column(Integer)                  # days an opened BAC Water bottle is good for (empty = 90)
     lyophilized_shelf_days: Mapped[int | None] = mapped_column(Integer)           # days from check-in that sealed lyophilized stock is good for when no date is entered (empty = 730)
     # The person's own thresholds for the Progress Review flags (empty = the review's own default, see app.progress.review.Rules).
     review_loss_pct: Mapped[float | None] = mapped_column(Float)

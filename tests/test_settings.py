@@ -686,3 +686,7 @@ def test_progress_review_flags_reject_bad_numbers_and_save_nothing(client, db, m
     r = client.post("/settings/progress-review", data={"review_loss_pct": "1.5", "review_sleep_low": "2.5", "review_bp_drop": "0", "review_retest_days": "x"})
     assert r.status_code == 422
     assert all(getattr(_current(me), c) is None for c in REVIEW_COLUMNS)
+
+
+def test_bac_water_is_offered_as_90_days_from_first_use(client, db):
+    assert 'name="bac_bottle_days" type="number" min="1" max="3650" step="1" inputmode="numeric" value="90"' in client.get("/settings").text

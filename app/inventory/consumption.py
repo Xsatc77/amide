@@ -143,7 +143,7 @@ def give_back(session: Session, uid: int, used: dict | None) -> None:
             item.count += int(qty)
 
 
-BAC_BOTTLE_DAYS = 60                  # an opened BAC Water bottle is good for 60 days: its Active Vial is discarded then, whatever the vial default is
+BAC_BOTTLE_DAYS = 90                  # an opened BAC Water bottle is good for 90 days from first use: its Active Vial is discarded then, whatever the vial default is
 LYOPHILIZED_SHELF_DAYS = 730         # sealed lyophilized stock checked in with no expiration date is given this many days from check-in (the user can change it in Settings)
 
 

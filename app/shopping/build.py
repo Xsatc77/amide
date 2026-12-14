@@ -19,7 +19,7 @@ from app.shopping.planner import Need, Offer, Plan, plan_protocol
 DEFAULT_SHIPPING = {"china": 60.0, "us": 30.0}
 MAX_FEE = 10_000.0
 BAC_BOTTLE_ML = 30
-BAC_DAYS_OPEN = BAC_BOTTLE_DAYS   # an opened BAC water bottle is good for 60 days
+BAC_DAYS_OPEN = BAC_BOTTLE_DAYS   # an opened BAC water bottle is good for 90 days
 _HARD = re.compile(r"testosterone|\btrt\b|\bhgh\b|somatropin|growth hormone", re.IGNORECASE)
 _SIZE_UNITS = ("mg", "mcg", "IU")
 _OIL = re.compile(r"testosterone|\btrt\b", re.IGNORECASE)
@@ -255,7 +255,7 @@ def shop_for_protocol(session: Session, protocol, uid: int, shipping: dict, size
     no_bac = _concentration_ids(session, {p.id for p in current_lists(session)})
     needs, notes, bac_ml, factors = _needs(protocol, totals, inventory_by_id, peptides_by_id, no_bac)
     owner = session.get(User, uid)
-    bac_days = (owner.bac_bottle_days if owner is not None else None) or BAC_DAYS_OPEN     # the user's own opened-bottle life, else 60
+    bac_days = (owner.bac_bottle_days if owner is not None else None) or BAC_DAYS_OPEN     # the user's own opened-bottle life, else 90
     bac_min_units = max(1, math.ceil(((protocol.end_date - protocol.start_date).days + 1) / bac_days - 1e-9))
     base = {"status": "ok", "protocol": {"id": protocol.id, "name": protocol.name}, "shipping": shipping,
             "bac": {"ml": round(bac_ml, 1), "bottles": max(math.ceil(bac_ml / BAC_BOTTLE_ML - 1e-9), bac_min_units), "days_open": bac_days} if bac_ml > 0 else None}

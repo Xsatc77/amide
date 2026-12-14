@@ -3,6 +3,7 @@
 Newest first. Dates are when the work was done.
 
 ## v1.0.4 (2026-10)
+- **BAC Water is good for 90 days from first use.** It was 60. Open bottles still on the old date move to 90 days from the day they were opened; dates you set by hand and your own number in Settings are kept (migration 0111).
 - **Security update for the images.** Both images now also take the Debian security update of libzstd1 (a HIGH finding the weekly scan raised), even when the pinned base image is older.
 - **Mark where a side effect is felt.** In a journal entry, each ticked side effect (the built-in ones and your own) has a Mark on Body button that opens a front and back body outline with about thirty named areas; tap every place you feel it, as many as you like, or Whole Body. The entries list names the areas beside the side effect (Joint pain (Left Knee, Lower Back)) with a View on Body picture, and a new Where Side Effects Show Up section on the Journal tab shades each area darker the more days it was marked, for one side effect or all, over 30 days, 90 days or all entries. Marks are kept with the entry in backups and shown to anyone the journal is shared with. Database migration 0110 adds the table.
 - **A refused photo says why in the log.** When a body photo is refused, the server log now records the picture format (or the read error) and the size in bytes, never the name or the picture itself.
