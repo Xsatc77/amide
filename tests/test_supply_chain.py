@@ -62,7 +62,7 @@ def test_dockerfiles_install_from_the_hashed_lock_on_a_pinned_base(dockerfile, l
     assert re.search(r"^FROM python:3\.13-slim@sha256:[0-9a-f]{64}$", text, re.M)
     assert re.search(rf"^RUN pip install .*--require-hashes .*-r {re.escape(lock)}( && pip uninstall -y pip setuptools wheel)?$", text, re.M)
     assert "pip uninstall -y pip setuptools wheel" in text          # the build tools (and the libraries pip bundles) are not shipped in the image
-    assert "zlib1g" in text
+    assert re.search(r"^RUN apt-get update && apt-get upgrade -y\b", text, re.M)          # pending Debian security updates are applied, however old the pinned base is
     assert "PIP_DISABLE_PIP_VERSION_CHECK=1" in text
     assert "libgl1" not in text
 
