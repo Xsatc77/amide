@@ -3,6 +3,7 @@
 Newest first. Dates are when the work was done.
 
 ## v1.0.4 (2026-10)
+- **Images apply all Debian security updates.** Both images now take every pending Debian update when they are built (glibc and OpenSSL findings raised by the scan), instead of naming packages one at a time.
 - **Hold a dose while titrating.** On Today, a titrated medicine has a Hold button beside Log Dose that lists its titration doses; pick one and it stays there until you press Continue Titration, then the later steps follow, moved back by the hold. The protocol's end date stays (migration 0112).
 - **BAC Water is good for 90 days from first use.** It was 60. Open bottles still on the old date move to 90 days from the day they were opened; dates you set by hand and your own number in Settings are kept (migration 0111).
 - **Security update for the images.** Both images now also take the Debian security update of libzstd1 (a HIGH finding the weekly scan raised), even when the pinned base image is older.
