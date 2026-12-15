@@ -5,7 +5,7 @@
     {% for d in days %}
     <a class="cal-week-day {{ 'cal-today' if d == today }}" href="{{ url('day', d) }}">
       <span class="small muted">{{ d.strftime('%a') }}</span> <strong>{{ d.strftime('%b') }} {{ d.day }}</strong>
-      {% if d in workout_dates %}<span class="cal-icon" title="Workout scheduled">🏋</span>{% endif %}
+      {% if d in workout_dates %}<span class="cal-icon cal-icon-btn" role="button" tabindex="0" data-workout="{{ workout_titles[d] }}" data-date="{{ d.strftime('%A, %B') }} {{ d.day }}" title="Workout: {{ workout_titles[d] }}" aria-label="Workout: {{ workout_titles[d] }}">🏋</span>{% endif %}
       {% if d in fitness_test_dates %}<span class="cal-icon" title="Fitness Test completed">🏆</span>{% endif %}
       {% if d in photo_marks %}<span class="cal-icon" title="{{ photo_marks[d] | join(' / ') }}">📷</span>{% endif %}{% if d in course_marks %}<span class="cal-icon" title="{{ course_marks[d] | join(' / ') }}">🔔</span>{% endif %}
       {% if d in journal_dates %}<a class="cal-icon cal-icon-link" href="/measurements?tab=journal&edit={{ d.isoformat() }}" title="Journal entry completed: open it" aria-label="Journal entry for {{ d | shortdate }}">📓</a>{% endif %}

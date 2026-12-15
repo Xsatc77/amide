@@ -21,7 +21,7 @@
       aria-label="{{ m.protocol_name }}, {{ d.strftime('%B') }} {{ d.day }}, {{ status | replace('_', ' ') }}">{{ m.initials }}</button>
     {% endfor %}
     <div class="cal-day-foot" style="grid-column: {{ day_col }} / span 2">
-      {% if d in workout_dates %}<span class="cal-icon" title="Workout scheduled">🏋</span>{% endif %}
+      {% if d in workout_dates %}<span class="cal-icon cal-icon-btn" role="button" tabindex="0" data-workout="{{ workout_titles[d] }}" data-date="{{ d.strftime('%A, %B') }} {{ d.day }}" title="Workout: {{ workout_titles[d] }}" aria-label="Workout: {{ workout_titles[d] }}">🏋</span>{% endif %}
       {% if row.overflow.get(d) %}<a class="cal-more" href="{{ url('day', d) }}" title="{{ row.overflow[d] }} more">+{{ row.overflow[d] }}</a>{% endif %}
       {% if d in fitness_test_dates %}<span class="cal-icon cal-icon-end" title="Fitness Test completed">🏆</span>{% endif %}
       {% if d in photo_marks %}<span class="cal-icon" title="{{ photo_marks[d] | join(' / ') }}">📷</span>{% endif %}{% if d in course_marks %}<span class="cal-icon" title="{{ course_marks[d] | join(' / ') }}">🔔</span>{% endif %}

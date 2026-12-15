@@ -1074,6 +1074,7 @@ h1 .lib-num { font-size: 0.9rem; vertical-align: middle; margin-left: 6px; }
 .cal-icon { line-height: 1; }
 .cal-icon-end { margin-left: auto; }
 .cal-icon-link { text-decoration: none; }
+.cal-icon-btn { cursor: pointer; }
 .cal-more { font-size: 0.72rem; font-weight: 600; margin-left: 4px; }
 
 /* Week */
@@ -1886,11 +1887,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .body-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; padding: 8px 20px 12px; }
 .body-map-view { margin: 0; }
 .body-map-view figcaption { text-align: center; font-weight: 600; margin-bottom: 4px; }
-/* The pictures that only show marks are half size; the editor keeps its full size so the areas are easy to tap. */
-.body-map:not(.body-map-edit) .body-silhouette { width: 50%; }
+/* The pictures that only show marks are small, four across (two by two on a phone); the editor keeps its full size so the areas are easy to tap. */
+.body-map:not(.body-map-edit) { grid-template-columns: repeat(4, minmax(0, 160px)); justify-content: center; gap: 12px; }
 @media (max-width: 600px) {
-  .body-map:not(.body-map-edit) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
-  .body-map:not(.body-map-edit) .body-silhouette { width: 100%; }        /* half the width already: two columns */
+  .body-map:not(.body-map-edit) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; justify-content: stretch; }
 }
 .body-map .body-area { fill: transparent; stroke: var(--border); stroke-width: 1; }
 .body-map-edit .body-area { cursor: pointer; }

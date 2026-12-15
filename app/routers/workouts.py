@@ -94,6 +94,14 @@ def scheduled_workout_dates(session: Session, uid: int, start: date_type, end: d
     return set(moves.due_by_date(session, uid, start, end))
 
 
+def scheduled_workout_titles(session: Session, uid: int, start: date_type, end: date_type) -> dict[date_type, str]:
+    """What each scheduled date's workout is called: the plan day's title, or several joined with ' + ' in plan order."""
+    due = moves.due_by_date(session, uid, start, end)
+    days = {d.id: d for d in moves.active_days(session, uid)}
+    return {d: " + ".join(days[i].label for i in sorted(ids & days.keys(), key=lambda i: (days[i].plan_id, days[i].position)))
+            for d, ids in due.items()}
+
+
 def _get_own_plan(session: Session, plan_id: int, uid: int) -> WorkoutPlan:
     p = session.get(WorkoutPlan, plan_id)
     if p is None or p.owner_id != uid:

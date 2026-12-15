@@ -45,7 +45,21 @@
   // the dialog's content.
   let mousedownOnBackdrop = false;
   document.addEventListener("mousedown", (e) => { mousedownOnBackdrop = e.target === dialog; });
+  // The workout icon names the day's workout. It sits inside the week view's link to the day, so it stops that link.
+  const workoutDialog = $("cal-workout-dialog");
+  function showWorkout(icon) {
+    $("cal-workout-name").textContent = icon.dataset.workout;
+    $("cal-workout-date").textContent = icon.dataset.date;
+    workoutDialog.showModal();
+  }
+  document.addEventListener("keydown", (e) => {
+    const icon = e.target.closest && e.target.closest("[data-workout]");
+    if (icon && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showWorkout(icon); }
+  });
   document.addEventListener("click", (e) => {
+    const icon = e.target.closest("[data-workout]");
+    if (icon) { e.preventDefault(); e.stopPropagation(); showWorkout(icon); return; }
+    if (e.target.closest("[data-close-workout]") || e.target === workoutDialog) { workoutDialog.close(); return; }
     const el = e.target.closest("[data-key]");
     if (el) show(el.dataset.key);
     if (e.target.closest("[data-close]") || (mousedownOnBackdrop && e.target === dialog)) dialog.close();

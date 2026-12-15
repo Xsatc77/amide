@@ -41,6 +41,15 @@
     <button type="button" class="btn btn-primary" data-close>Close</button></footer>
 </dialog>
 
+<dialog id="cal-workout-dialog" class="dialog" aria-labelledby="cal-workout-name">
+  <header class="dialog-head">
+    <div><h2 id="cal-workout-name"></h2><p class="muted small" id="cal-workout-date"></p></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close-workout aria-label="Close">×</button>
+  </header>
+  <footer class="dialog-foot"><a class="btn" href="/workouts">Open Workouts</a>
+    <button type="button" class="btn btn-primary" data-close-workout>Close</button></footer>
+</dialog>
+
 <script type="application/json" id="cal-data">{{ data | tojson }}</script>
 {% endblock %}
 

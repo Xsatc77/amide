@@ -154,16 +154,30 @@ def test_calendar_privacy(client):
     assert r.status_code == 200 and "Mine only" not in r.text and "Mine only" not in json.dumps(cal_data(r.text))
 
 
-def test_month_view_marks_a_day_with_a_scheduled_workout(client, db, me):
+def _workout_plan(db, me, *days):
     from app.models import WorkoutPlan, WorkoutPlanDay, WorkoutSource, WEEKDAY_LETTERS
-    today_letter = WEEKDAY_LETTERS[date.today().weekday()]
+    letter = WEEKDAY_LETTERS[date.today().weekday()]
     plan = WorkoutPlan(owner_id=me, name="Test Plan", source=WorkoutSource.MANUAL, started_on=date.today())
-    plan.days = [WorkoutPlanDay(position=0, label="Leg Day", weekdays=today_letter)]
+    plan.days = [WorkoutPlanDay(position=n, label=label, weekdays=letter) for n, label in enumerate(days)]
     db.add(plan)
     db.commit()
 
-    body = client.get("/calendar").text
-    assert "Workout scheduled" in body
+
+@pytest.mark.parametrize("view", ["month", "week"])
+def test_the_workout_icon_carries_the_days_title_to_show_on_click(client, db, me, view):
+    _workout_plan(db, me, "Leg Day")
+    body = client.get("/calendar", params={"view": view}).text
+    assert 'data-workout="Leg Day"' in body and 'id="cal-workout-dialog"' in body
+
+
+def test_the_day_view_names_the_workout(client, db, me):
+    _workout_plan(db, me, "Leg Day")
+    assert "Workout: Leg Day" in client.get("/calendar", params={"view": "day"}).text
+
+
+def test_two_workouts_on_one_day_are_both_named_in_plan_order(client, db, me):
+    _workout_plan(db, me, "Push", "Abs")
+    assert 'data-workout="Push + Abs"' in client.get("/calendar").text
 
 
 def test_month_view_marks_a_day_a_fitness_test_was_completed(client, db, me):

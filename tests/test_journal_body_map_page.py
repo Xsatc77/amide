@@ -88,10 +88,15 @@ def test_a_rib_mark_is_saved_and_named(client, db, me):
     assert "Right Lower Ribs" in page(client)
 
 
-def test_the_display_maps_are_half_size_two_by_two_on_phones_and_the_editor_is_not(client):
+def test_the_display_maps_are_small_four_across_and_two_by_two_on_phones_and_the_editor_is_not(client):
     css = client.get("/static/css/app.css").text
     display = ".body-map:not(.body-map-edit)"
-    assert f"{display} .body-silhouette {{ width: 50%; }}" in css
+    assert f"{display} {{ grid-template-columns: repeat(4, minmax(0, 160px)); justify-content: center; gap: 12px; }}" in css
     phone = css.split(f"@media (max-width: 600px) {{\n  {display} {{")[1].split("\n}")[0]
     assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in phone
-    assert f"{display} .body-silhouette {{ width: 100%; }}" in phone
+
+
+def test_the_popup_that_shows_marks_is_wide_enough_for_four_across(client):
+    text = page(client)
+    assert re.search(r'<dialog id="effect-view-dialog" class="dialog dialog-wide"', text)
+    assert re.search(r'<dialog id="effect-body-dialog" class="dialog"', text)             # the editor is as it was
