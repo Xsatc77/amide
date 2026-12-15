@@ -1886,6 +1886,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .body-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; padding: 8px 20px 12px; }
 .body-map-view { margin: 0; }
 .body-map-view figcaption { text-align: center; font-weight: 600; margin-bottom: 4px; }
+/* The pictures that only show marks are half size; the editor keeps its full size so the areas are easy to tap. */
+.body-map:not(.body-map-edit) .body-silhouette { width: 50%; }
+@media (max-width: 600px) {
+  .body-map:not(.body-map-edit) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+  .body-map:not(.body-map-edit) .body-silhouette { width: 100%; }        /* half the width already: two columns */
+}
 .body-map .body-area { fill: transparent; stroke: var(--border); stroke-width: 1; }
 .body-map-edit .body-area { cursor: pointer; }
 .body-map-edit .body-area:hover { fill: var(--accent); fill-opacity: 0.25; }

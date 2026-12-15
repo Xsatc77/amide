@@ -3,6 +3,7 @@
 Newest first. Dates are when the work was done.
 
 ## v1.0.4 (2026-10)
+- **Smaller body charts.** The charts that show marks (Where Side Effects Show Up and View on Body) are half size, two by two on a phone. The popup where you tap to mark keeps its full size.
 - **Side views and finer arms on the body chart.** The chart now has Left Side and Right Side profiles with zones including upper and lower ribs, and the back of each arm is split into shoulder, upper arm, elbow, forearm and hand. A mark made earlier as Back of Arm now reads Back of Upper Arm.
 - **Images apply all Debian security updates.** Both images now take every pending Debian update when they are built (glibc and OpenSSL findings raised by the scan), instead of naming packages one at a time.
 - **Hold a dose while titrating.** On Today, a titrated medicine has a Hold button beside Log Dose that lists its titration doses; pick one and it stays there until you press Continue Titration, then the later steps follow, moved back by the hold. The protocol's end date stays (migration 0112).

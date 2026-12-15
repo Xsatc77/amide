@@ -86,3 +86,12 @@ def test_the_map_draws_both_side_profiles_the_right_one_mirrored(client, db, me)
 def test_a_rib_mark_is_saved_and_named(client, db, me):
     client.post("/journal/entries", data={"side_effects": "Headache", "areas": ["side_lower_ribs_r@Headache"]})
     assert "Right Lower Ribs" in page(client)
+
+
+def test_the_display_maps_are_half_size_two_by_two_on_phones_and_the_editor_is_not(client):
+    css = client.get("/static/css/app.css").text
+    display = ".body-map:not(.body-map-edit)"
+    assert f"{display} .body-silhouette {{ width: 50%; }}" in css
+    phone = css.split(f"@media (max-width: 600px) {{\n  {display} {{")[1].split("\n}")[0]
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in phone
+    assert f"{display} .body-silhouette {{ width: 100%; }}" in phone
