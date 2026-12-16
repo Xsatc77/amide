@@ -154,10 +154,13 @@ def test_calendar_privacy(client):
     assert r.status_code == 200 and "Mine only" not in r.text and "Mine only" not in json.dumps(cal_data(r.text))
 
 
+WORKOUT_DAY = date(2026, 9, 15)           # a fixed day: the page's own today follows the person's time zone, not the machine's
+
+
 def _workout_plan(db, me, *days):
     from app.models import WorkoutPlan, WorkoutPlanDay, WorkoutSource, WEEKDAY_LETTERS
-    letter = WEEKDAY_LETTERS[date.today().weekday()]
-    plan = WorkoutPlan(owner_id=me, name="Test Plan", source=WorkoutSource.MANUAL, started_on=date.today())
+    letter = WEEKDAY_LETTERS[WORKOUT_DAY.weekday()]
+    plan = WorkoutPlan(owner_id=me, name="Test Plan", source=WorkoutSource.MANUAL, started_on=WORKOUT_DAY)
     plan.days = [WorkoutPlanDay(position=n, label=label, weekdays=letter) for n, label in enumerate(days)]
     db.add(plan)
     db.commit()
@@ -166,18 +169,18 @@ def _workout_plan(db, me, *days):
 @pytest.mark.parametrize("view", ["month", "week"])
 def test_the_workout_icon_carries_the_days_title_to_show_on_click(client, db, me, view):
     _workout_plan(db, me, "Leg Day")
-    body = client.get("/calendar", params={"view": view}).text
+    body = client.get("/calendar", params={"view": view, "date": WORKOUT_DAY.isoformat()}).text
     assert 'data-workout="Leg Day"' in body and 'id="cal-workout-dialog"' in body
 
 
 def test_the_day_view_names_the_workout(client, db, me):
     _workout_plan(db, me, "Leg Day")
-    assert "Workout: Leg Day" in client.get("/calendar", params={"view": "day"}).text
+    assert "Workout: Leg Day" in client.get("/calendar", params={"view": "day", "date": WORKOUT_DAY.isoformat()}).text
 
 
 def test_two_workouts_on_one_day_are_both_named_in_plan_order(client, db, me):
     _workout_plan(db, me, "Push", "Abs")
-    assert 'data-workout="Push + Abs"' in client.get("/calendar").text
+    assert 'data-workout="Push + Abs"' in client.get("/calendar", params={"date": WORKOUT_DAY.isoformat()}).text
 
 
 def test_month_view_marks_a_day_a_fitness_test_was_completed(client, db, me):
