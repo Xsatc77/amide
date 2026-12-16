@@ -1624,6 +1624,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .journal-table .col-rate { width: 1%; text-align: center; white-space: nowrap; }
 .journal-table .col-totals { min-width: 190px; }
 .journal-table td[data-label="Notes"] { min-width: 220px; max-width: 360px; }
+/* Tighter spacing on a computer so the whole row fits the page without a sideways scroll; the four scores sit close together */
+@media (min-width: 721px) {
+  .journal-table th, .journal-table td { padding-left: 8px; padding-right: 8px; }
+  .journal-table th.col-rate, .journal-table td.col-rate { padding-left: 3px; padding-right: 3px; }
+  .journal-table th.col-rate { font-size: 0.68rem; letter-spacing: 0; }
+}
 .day-totals { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .day-totals li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .day-totals .e-icon, .deficit-pill .e-icon { margin: 0; }

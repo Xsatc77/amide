@@ -3,6 +3,7 @@
 Newest first. Dates are when the work was done.
 
 ## v1.0.4 (2026-10)
+- **Journal entries fit without scrolling.** On a computer the Mood, Energy, Sleep and Appetite columns of the entries table sit close together and the other columns use less side spacing, so the row, including That Day's Doses and Day Totals, fits the page.
 - **Smaller body charts, four across.** The charts that show marks (Where Side Effects Show Up and View on Body) are about half size, all four across on a computer and two by two on a phone. The popup where you tap to mark keeps its full size.
 - **The calendar names the workout.** Click the dumbbell on a day in the month or week view and a popup gives the day's title from your plan (two sessions are joined with +); the day view says it in the tag.
 - **Side views and finer arms on the body chart.** The chart now has Left Side and Right Side profiles with zones including upper and lower ribs, and the back of each arm is split into shoulder, upper arm, elbow, forearm and hand. A mark made earlier as Back of Arm now reads Back of Upper Arm.

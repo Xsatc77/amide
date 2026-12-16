@@ -100,3 +100,10 @@ def test_the_popup_that_shows_marks_is_wide_enough_for_four_across(client):
     text = page(client)
     assert re.search(r'<dialog id="effect-view-dialog" class="dialog dialog-wide"', text)
     assert re.search(r'<dialog id="effect-body-dialog" class="dialog"', text)             # the editor is as it was
+
+
+def test_the_journal_tables_score_columns_are_tight_so_the_table_fits_without_scrolling(client):
+    css = client.get("/static/css/app.css").text
+    assert "@media (min-width: 721px) {\n  .journal-table th, .journal-table td { padding-left: 8px; padding-right: 8px; }" in css
+    assert ".journal-table th.col-rate, .journal-table td.col-rate { padding-left: 3px; padding-right: 3px; }" in css
+    assert ".journal-table th.col-rate { font-size: 0.68rem; letter-spacing: 0; }" in css
