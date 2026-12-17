@@ -227,7 +227,9 @@ def test_dashboard_low_stock_alert_respects_explicit_zero(client, db):
         uid = s.scalar(select(User.id).where(User.username_key == "tester"))
         item = InventoryItem(owner_id=uid, name="Retatrutide", category=Category.MEDICINE,
                              medium=Medium.LYOPHILIZED, vial_size_mg=10, count=0,
-                             low_stock_threshold=0)
+                             low_stock_threshold=0, reconstituted_count=1)
+        order = Order(order_date=date.today() - timedelta(days=9), arrival_date=date.today() - timedelta(days=3))
+        item.order_items.append(OrderItem(order=order, quantity=1, received_quantity=1))      # it was in stock once, and has been used
         s.add(item)
         s.commit()
     t = html.unescape(client.get("/dashboard").text)
@@ -280,8 +282,10 @@ def test_switching_viewer_shows_only_that_users_data_not_blended(client, db, me)
     other_id = _register_other("DashViewerB")
     with SessionLocal() as s:
         s.add(Share(owner_id=other_id, grantee_id=me, category=ShareCategory.INVENTORY, accepted_at=_accepted_now()))
-        s.add(InventoryItem(owner_id=other_id, name="OtherLowStock", category=Category.MEDICINE,
-                            medium=Medium.LYOPHILIZED, vial_size_mg=10, count=0, low_stock_threshold=0))
+        theirs = InventoryItem(owner_id=other_id, name="OtherLowStock", category=Category.MEDICINE,
+                               medium=Medium.LYOPHILIZED, vial_size_mg=10, count=0, low_stock_threshold=0, reconstituted_count=1)
+        theirs.order_items.append(OrderItem(order=Order(order_date=date.today(), arrival_date=date.today()), quantity=1, received_quantity=1))
+        s.add(theirs)
         s.commit()
     try:
         t_other = html.unescape(client.get(f"/dashboard?viewer_id={other_id}").text)
@@ -554,6 +558,38 @@ def test_dashboard_low_stock_ignores_items_that_were_just_ordered_and_returns_wh
         s.commit()
     t = html.unescape(client.get("/dashboard").text)
     assert "Zorvex Justordered" in t and "low stock (1 left" in t
+
+
+def _vial_item(s, name):
+    uid = s.scalar(select(User.id).where(User.username_key == "tester"))
+    item = InventoryItem(owner_id=uid, name=name, category=Category.MEDICINE, medium=Medium.LYOPHILIZED, vial_size_mg=10, count=0)
+    s.add(item)
+    return item
+
+
+def test_dashboard_no_low_stock_alert_for_an_item_that_has_never_been_in_stock(client, db):
+    with SessionLocal() as s:
+        _vial_item(s, "Zorvex Neverhad")
+        nothing = _vial_item(s, "Zorvex Allbroken")                                 # checked in, but nothing usable arrived
+        order = Order(order_date=date.today() - timedelta(days=9), arrival_date=date.today() - timedelta(days=3))
+        nothing.order_items.append(OrderItem(order=order, quantity=2, received_quantity=0))
+        s.commit()
+    assert "low stock" not in html.unescape(client.get("/dashboard").text)
+
+
+def test_dashboard_a_restock_on_order_quiets_the_used_up_entry_of_the_same_product(client, db):
+    with SessionLocal() as s:
+        old = _vial_item(s, "Zorvex Restock")
+        old.reconstituted_count = 1
+        arrived = Order(order_date=date.today() - timedelta(days=40), arrival_date=date.today() - timedelta(days=30))
+        old.order_items.append(OrderItem(order=arrived, quantity=1, received_quantity=1))
+        s.commit()
+    assert "low stock (0 left" in html.unescape(client.get("/dashboard").text)
+    with SessionLocal() as s:                                                        # a restock is its own entry
+        again = _vial_item(s, "zorvex restock")
+        again.order_items.append(OrderItem(order=Order(order_date=date.today()), quantity=2))
+        s.commit()
+    assert "low stock" not in html.unescape(client.get("/dashboard").text)
 
 
 def test_dashboard_body_diagram_is_cropped_to_the_figure_and_its_labels(client, db):

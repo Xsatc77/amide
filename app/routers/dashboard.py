@@ -104,12 +104,15 @@ def _runout_alerts(session: Session, uid: int, today: date) -> list[dict]:
 
 
 def _items_on_order(session: Session, uid: int) -> set[int]:
-    """Ids of `uid`'s items with an order line on an order that has not arrived (been checked in) yet."""
-    return set(session.scalars(
-        select(OrderItem.inventory_item_id)
-        .join(Order, OrderItem.order_id == Order.id)
-        .join(InventoryItem, OrderItem.inventory_item_id == InventoryItem.id)
-        .where(InventoryItem.owner_id == uid, Order.arrival_date.is_(None))))
+    """Ids of `uid`'s items whose product is on an order that has not arrived (been checked in) yet. A restock is its own entry, so the used-up
+    entry of the same product (category, name and amount) is on its way too."""
+    def product(item):
+        return item.category, item.name.strip().lower(), item.vial_size_mg, item.vial_size_unit
+
+    coming = {product(item) for item in session.scalars(
+        select(InventoryItem).join(OrderItem, OrderItem.inventory_item_id == InventoryItem.id).join(Order, OrderItem.order_id == Order.id)
+        .where(InventoryItem.owner_id == uid, Order.arrival_date.is_(None)))}
+    return {item.id for item in session.scalars(select(InventoryItem).where(InventoryItem.owner_id == uid)) if product(item) in coming}
 
 
 def _in_transit_groups(session: Session, uid: int) -> list[dict]:

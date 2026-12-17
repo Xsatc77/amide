@@ -94,7 +94,7 @@ def test_json_export_shape_and_content(client, db):
     assert item["notes"] == "test note"
     # vendor and cost are now on the Order for Medicine items
     [order] = item["orders"]
-    assert order["vendor"] == "Acme" and order["cost"] == 45.99 and order["quantity"] == 5
+    assert order["vendor"] == "Acme" and order["cost"] == 229.95 and order["quantity"] == 5
 
     [proto] = data["protocols"]
     assert proto["name"] == "Heal" and proto["goals"] == ["muscle-recovery"] and proto["titration_enabled"]
@@ -117,7 +117,7 @@ def test_csv_export_headers_and_row(client, db):
     assert item_rows[0]["Name"] == "BPC-157"
 
     order_rows = list(csv.DictReader(io.StringIO('\n'.join(order_lines))))
-    assert order_rows[0]["Item"] == "BPC-157" and order_rows[0]["Vendor"] == "Acme" and order_rows[0]["Cost"] == "45.99"
+    assert order_rows[0]["Item"] == "BPC-157" and order_rows[0]["Vendor"] == "Acme" and order_rows[0]["Cost"] == "229.95"
 
 
 def test_export_excludes_other_users_data(client, db, other):

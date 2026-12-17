@@ -274,7 +274,7 @@
           {% elif item.category.value == 'Medicine' %}
           <a class="btn btn-ghost" href="/inventory/orders/{{ li.order_id }}/labels?next=/inventory/{{ item.id }}">Print labels</a>
           {% endif %}
-          <button type="button" class="btn btn-ghost" data-action="edit-order" data-order-id="{{ li.id }}" data-order='{{ {"quantity": li.quantity, "order_date": li.order.order_date.isoformat() if li.order.order_date else "", "shipped_date": li.order.shipped_date.isoformat() if li.order.shipped_date else "", "tracking_site": li.order.tracking_site or "", "tracking_number": li.order.tracking_number or "", "vendor": li.order.vendor or "", "lot_number": li.lot_number or "", "cost": "" if li.cost is none else ("%.2f" % li.cost), "tax": "" if li.order.tax is none else ("%.2f" % li.order.tax), "shipping": "" if li.order.shipping is none else ("%.2f" % li.order.shipping), "expiration_date": li.expiration_date.isoformat() if li.expiration_date else "", "coa_vial_size_mg": "" if li.coa_vial_size_mg is none else ("%g" % li.coa_vial_size_mg), "coa_purity_pct": "" if li.coa_purity_pct is none else ("%g" % li.coa_purity_pct), "line_medium": item.medium.value if item.medium else "", "received_quantity": "" if li.received_quantity is none else li.received_quantity|string, "arrival_date": li.order.arrival_date.isoformat() if li.order.arrival_date else "", "arrived": li.order.arrival_date is not none} | tojson }}'>Edit</button>
+          <button type="button" class="btn btn-ghost" data-action="edit-order" data-order-id="{{ li.id }}" data-order='{{ {"ordered_as": li.unit_kind.value, "quantity": li.units_ordered, "order_date": li.order.order_date.isoformat() if li.order.order_date else "", "shipped_date": li.order.shipped_date.isoformat() if li.order.shipped_date else "", "tracking_site": li.order.tracking_site or "", "tracking_number": li.order.tracking_number or "", "vendor": li.order.vendor or "", "lot_number": li.lot_number or "", "cost": "" if li.cost_cents is none else ("%.2f" % (li.unit_price_cents / 100)), "tax": "" if li.order.tax is none else ("%.2f" % li.order.tax), "shipping": "" if li.order.shipping is none else ("%.2f" % li.order.shipping), "expiration_date": li.expiration_date.isoformat() if li.expiration_date else "", "coa_vial_size_mg": "" if li.coa_vial_size_mg is none else ("%g" % li.coa_vial_size_mg), "coa_purity_pct": "" if li.coa_purity_pct is none else ("%g" % li.coa_purity_pct), "line_medium": item.medium.value if item.medium else "", "received_quantity": "" if li.received_quantity is none else li.received_quantity|string, "arrival_date": li.order.arrival_date.isoformat() if li.order.arrival_date else "", "arrived": li.order.arrival_date is not none} | tojson }}'>Edit</button>
         </td>
         {% endif %}
       </tr>
@@ -301,7 +301,12 @@
     <div class="alert" role="alert">Please fix the highlighted fields.</div>
     {% endif %}
     <div class="grid">
-      <label {{ ocls('quantity') }}><span>Quantity</span><input name="quantity" type="number" min="1" step="1" value="{{ of.quantity }}">{% if item.purchasing_unit.value == 'kit_of_10' %}<small class="muted">A new order counts kits, 10 vials each. An order you are editing shows vials.</small>{% endif %}{{ oerr('quantity') }}</label>
+      {% set chosen_unit = of.ordered_as or item.purchasing_unit.value %}
+      <label {{ ocls('ordered_as') }}><span>Ordered as</span><select name="ordered_as">
+        <option value="individual" {{ 'selected' if chosen_unit == 'individual' }}>{{ 'Vials' if item.sold_in_vials else 'Each' }}</option>
+        {% if item.sold_in_vials %}<option value="kit_of_10" {{ 'selected' if chosen_unit == 'kit_of_10' }}>Kits of 10 vials</option>{% endif %}
+      </select>{{ oerr('ordered_as') }}</label>
+      <label {{ ocls('quantity') }}><span>Quantity</span><input name="quantity" type="number" min="1" step="1" value="{{ of.quantity }}">{{ oerr('quantity') }}</label>
       <label {{ ocls('order_date') }}><span>Order date</span><input name="order_date" type="date" value="{{ of.order_date }}">{{ oerr('order_date') }}</label>
       <label {{ ocls('shipped_date') }}><span>Shipped date</span><input name="shipped_date" type="date" value="{{ of.shipped_date }}">{{ oerr('shipped_date') }}</label>
       <label {{ ocls('tracking_site') }}><span>Tracking site (URL)</span><input name="tracking_site" type="url" value="{{ of.tracking_site }}">{{ oerr('tracking_site') }}</label>
@@ -313,7 +318,7 @@
         </select>
         <small class="muted">Medium belongs to the item. Pick a different one to move just this order to its own item, leaving the rest of {{ item.name }} alone.</small>{{ oerr('line_medium') }}</label>{% endif %}
       <label {{ ocls('lot_number') }}><span>Lot / Batch #</span><input name="lot_number" value="{{ of.lot_number }}">{{ oerr('lot_number') }}</label>
-      <label {{ ocls('cost') }}><span>Cost ($)</span><input name="cost" type="number" min="0" step="0.01" value="{{ of.cost }}">{{ oerr('cost') }}</label>
+      <label {{ ocls('cost') }}><span>Price of one ($)</span><input name="cost" type="number" min="0" step="0.01" value="{{ of.cost }}"><small class="muted">One vial or one kit. The total is quantity &times; this.</small>{{ oerr('cost') }}</label>
       <label {{ ocls('tax') }}><span>Tax ($)</span><input name="tax" type="number" min="0" step="0.01" value="{{ of.tax }}">{{ oerr('tax') }}</label>
       <label {{ ocls('shipping') }}><span>Shipping ($)</span><input name="shipping" type="number" min="0" step="0.01" value="{{ of.shipping }}">{{ oerr('shipping') }}</label>
       <label {{ ocls('expiration_date') }}><span>Expiration date</span><input name="expiration_date" type="date" value="{{ of.expiration_date }}">{{ oerr('expiration_date') }}</label>

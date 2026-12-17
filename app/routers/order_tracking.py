@@ -125,7 +125,7 @@ async def add_line(order_id: int, request: Request, session: Session = Depends(g
     """Put another of the caller's items on an order that was submitted without it, before or after the order is checked in. On a checked-in order the new line is
     counted as received straight away (the amount can be corrected with Edit), since there is no second package to check in."""
     from app.inventory import supply_stock
-    from app.routers.inventory import _parse_order_line_fields    # deferred: the inventory router imports this package's helpers at load time
+    from app.routers.inventory import _as_ordered, _ordered_unit, _parse_order_line_fields    # deferred: the inventory router imports this package's helpers at load time
     order = _own_order(session, order_id, uid)
     form = await request.form()
     raw = {key: str(form.get(key) or "").strip() for key in ("quantity", "cost", "lot_number", "expiration_date", "coa_vial_size_mg", "coa_purity_pct")}
@@ -139,6 +139,9 @@ async def add_line(order_id: int, request: Request, session: Session = Depends(g
         errors["inventory_item_id"] = "Choose one of your items."
     elif any(li.inventory_item_id == item.id for li in order.items):
         errors["inventory_item_id"] = f"{item.name} is already in this order. Use its Edit button to change the quantity."
+    if item is not None and not errors:
+        unit = _ordered_unit(str(form.get("ordered_as") or ""), item.purchasing_unit, item.sold_in_vials, "ordered_as", errors)
+        values = _as_ordered(values, unit)
     received = None
     if order.arrival_date is not None and "quantity" not in errors:
         text = str(form.get("received_quantity") or "").strip()

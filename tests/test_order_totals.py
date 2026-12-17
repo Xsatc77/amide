@@ -9,7 +9,7 @@ from app.db import SessionLocal
 from app.models import InventoryItem, Order, User
 
 
-def _order(client, tracking, shipping="", tax="", costs=("80.00", "15.00")):
+def _order(client, tracking, shipping="", tax="", costs=("16.00", "3.00")):       # the price of one; five of each
     data = {"order_date": "2026-09-01", "tracking_number": tracking, "shipping": shipping, "tax": tax}
     for n, cost in enumerate(costs):
         data |= {f"lines-{n}-mode": "new", f"lines-{n}-category": "BAC Water", f"lines-{n}-name": f"{tracking} water {n}",
@@ -28,7 +28,7 @@ def _card(client, order_id):
 def test_a_card_adds_items_shipping_and_tax(client, db):
     card = _card(client, _order(client, "TOTAL1", shipping="10.00", tax="5.00"))
     assert "Items $95.00 · Shipping $10.00 · Tax $5.00 · Total $110.00" in card
-    assert "× 5 · $80.00" in card and "× 5 · $15.00" in card
+    assert "× 5 vials at $16.00 = $80.00" in card and "× 5 vials at $3.00 = $15.00" in card
     assert "incomplete" not in card
 
 
@@ -38,7 +38,7 @@ def test_shipping_and_tax_that_were_not_entered_show_a_dash(client, db):
 
 
 def test_a_line_without_a_cost_marks_the_total_incomplete(client, db):
-    card = _card(client, _order(client, "TOTAL3", shipping="10.00", costs=("80.00", "")))
+    card = _card(client, _order(client, "TOTAL3", shipping="10.00", costs=("16.00", "")))
     assert "Total $90.00" in card and "incomplete: 1 item has no cost entered" in card
 
 
@@ -48,7 +48,7 @@ def test_an_order_with_no_costs_says_so(client, db):
 
 
 def test_in_a_shared_order_only_your_share_of_shipping_and_tax_is_counted(client, db):
-    order_id = _order(client, "TOTAL5", shipping="10.00", tax="5.00", costs=("60.00", "40.00"))
+    order_id = _order(client, "TOTAL5", shipping="10.00", tax="5.00", costs=("12.00", "8.00"))
     with SessionLocal() as s:                        # hand the $40 line to someone else
         other = User(username="TotalsOther", username_key="totalsother", password_hash="x")
         s.add(other)

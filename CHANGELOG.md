@@ -3,6 +3,9 @@
 Newest first. Dates are when the work was done.
 
 ## v1.0.4 (2026-10)
+- New order: every item is entered as vials or kits, then a quantity, then the price of one. The form shows the multiplication, and the order card reads "2 vials at $40.00 = $80.00". Cost used to mean the total for the line; lines already entered are unchanged. Units per package and Volume show only for the mediums that use them.
+- Add item to this order now counts a kit as ten vials.
+- No low stock alert for an item that has never been in stock, or for the used-up entry of a product that is on order again.
 - **Order totals.** Each order on the Orders page shows each item's cost and a line adding up items, shipping, tax and the total. It says when a cost was not entered, so a partial sum is not read as the full price.
 - **Journal entries fit without scrolling.** On a computer the Mood, Energy, Sleep and Appetite columns of the entries table sit close together and the other columns use less side spacing, so the row, including That Day's Doses and Day Totals, fits the page.
 - **Smaller body charts, four across.** The charts that show marks (Where Side Effects Show Up and View on Body) are about half size, all four across on a computer and two by two on a phone. The popup where you tap to mark keeps its full size.

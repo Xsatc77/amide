@@ -1914,3 +1914,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .hold-options { display: flex; flex-direction: column; gap: .5rem; padding: 1rem; }
 .today-table td:last-child { flex-wrap: wrap; justify-content: flex-end; }
 .body-map .body-ribs { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .35; }
+
+/* New order: the quantity x price line under each item */
+.order-math { margin: 0; font-weight: 600; }

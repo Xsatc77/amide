@@ -384,6 +384,9 @@ class PriceCorrection(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+KIT_VIALS = 10      # an order of kits is counted in vials everywhere
+
+
 class PurchasingUnit(LabeledEnum):
     INDIVIDUAL = ("individual", "Individual vial")
     KIT_OF_10 = ("kit_of_10", "Kit of 10 vials")
@@ -482,6 +485,15 @@ class InventoryItem(Base):
         arrived = sum(
             (li.received_quantity or 0) for li in self.order_items if li.order.arrival_date is not None)
         return arrived - (self.reconstituted_count or 0) - (self.sold_count or 0) - (self.dosed_units or 0.0)
+
+    @property
+    def has_been_stocked(self) -> bool:
+        return bool(self._checked_in_lines())
+
+    @property
+    def sold_in_vials(self) -> bool:
+        """Whether this can be bought singly or as a kit of 10 vials."""
+        return self.category != Category.SUPPLY and self.medium not in (Medium.PILL, Medium.DROPS, Medium.AUTOINJECTOR)
 
     def _checked_in_lines(self):
         return [li for li in self.order_items if li.order.arrival_date is not None and (li.received_quantity or 0) > 0]
@@ -587,7 +599,8 @@ class OrderItem(Base):
     stock_applied: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # supplies: how much of this line is already in the item's count (app/inventory/supply_stock.py)
     received_note: Mapped[str | None] = mapped_column(String(300))
     damaged_quantity: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # arrived unusable at check-in; received_quantity is the usable rest
-    cost_cents: Mapped[int | None] = mapped_column(Integer)
+    cost_cents: Mapped[int | None] = mapped_column(Integer)         # the line's total: units ordered x the price of one
+    ordered_as: Mapped["PurchasingUnit | None"] = mapped_column(_enum_column(PurchasingUnit))   # None on lines from before this was asked
     lot_number: Mapped[str | None] = mapped_column(String(100))
     expiration_date: Mapped[date | None] = mapped_column(Date)
     coa_filename: Mapped[str | None] = mapped_column(String(100))
@@ -600,6 +613,31 @@ class OrderItem(Base):
     @property
     def cost(self) -> float | None:
         return None if self.cost_cents is None else self.cost_cents / 100
+
+    @property
+    def unit_kind(self) -> "PurchasingUnit":
+        """Vials or kits. An older line did not record it: it was kits if the item is bought in kits and the vials make whole kits."""
+        if self.ordered_as is not None:
+            return self.ordered_as
+        if self.inventory_item.purchasing_unit == PurchasingUnit.KIT_OF_10 and self.quantity % KIT_VIALS == 0:
+            return PurchasingUnit.KIT_OF_10
+        return PurchasingUnit.INDIVIDUAL
+
+    @property
+    def units_ordered(self) -> int:
+        """How many were ordered, in kits for a kit line (`quantity` is always vials)."""
+        return self.quantity // KIT_VIALS if self.unit_kind == PurchasingUnit.KIT_OF_10 else self.quantity
+
+    @property
+    def unit_price_cents(self) -> int | None:
+        return None if self.cost_cents is None else round(self.cost_cents / self.units_ordered)
+
+    @property
+    def unit_noun(self) -> str:
+        """What one ordered thing is called; blank for supplies, pills, drops and pens."""
+        if self.unit_kind == PurchasingUnit.KIT_OF_10:
+            return "kit"
+        return "vial" if self.inventory_item.sold_in_vials else ""
 
     @property
     def allocated_shipping_cents(self) -> int:

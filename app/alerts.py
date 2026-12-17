@@ -12,10 +12,11 @@ def low_stock_alerts(items, default_threshold: int, on_order=frozenset()) -> lis
     """`items` need `.id`, `.name`, `.available_count`, `.low_stock_threshold`. None on the item's
     own threshold means "use default_threshold" -- 0 is a real, valid threshold, never coerced.
     An item whose id is in `on_order` (it has an order that has not been checked in yet) is skipped:
-    it is already being restocked, and until it arrives it only looks empty."""
+    it is already being restocked, and until it arrives it only looks empty. So is an item that has never been in stock
+    (`has_been_stocked` false): there is nothing to run low on yet."""
     out = []
     for item in items:
-        if item.id in on_order:
+        if item.id in on_order or not getattr(item, "has_been_stocked", True):
             continue
         threshold = item.low_stock_threshold if item.low_stock_threshold is not None else default_threshold
         if item.available_count <= threshold:

@@ -28,7 +28,7 @@ from app.inventory.rules import FIELD_LABEL_OVERRIDES, field_label, optional_fie
 from app.inventory.vendors import resolve_vendor
 from app.sharing import accepted_owner_ids, has_accepted_share
 from app.models import (
-    ActiveVial, Category, ContactMethodType, DispensingMethod, DoseLog, DoseStatus, DoseUnit, InventoryItem, Medium, ProtocolItem, Route, SupplyType,
+    KIT_VIALS, ActiveVial, Category, ContactMethodType, DispensingMethod, DoseLog, DoseStatus, DoseUnit, InventoryItem, Medium, ProtocolItem, Route, SupplyType,
     Order, OrderItem, PaymentMethodType, PurchasingUnit, Sale, Share, ShareCategory, StorageLocation,
     User, Vendor, VendorContact, VendorPaymentMethod,
 )
@@ -40,7 +40,7 @@ router = APIRouter()
 
 # Text fields on the add/edit form, in form order.
 ITEM_FIELDS = ("name", "category", "count", "vial_size_mg", "vial_size_unit", "purchasing_unit", "medium",
-              "volume_ml", "units_per_package", "storage", "low_stock_threshold", "cost", "vendor", "notes", "local_seller", "is_active", "fiber_g_per_dose", "dosed_units", "syringe_units_per_ml", "syringe_barrel_ml")
+              "volume_ml", "units_per_package", "storage", "low_stock_threshold", "ordered_as", "cost", "vendor", "notes", "local_seller", "is_active", "fiber_g_per_dose", "dosed_units", "syringe_units_per_ml", "syringe_barrel_ml")
 ORDER_HEADER_FIELDS = ("order_date", "shipped_date", "tracking_site", "tracking_number", "vendor", "tax", "shipping")
 ORDER_LINE_FIELDS = ("quantity", "cost", "lot_number", "expiration_date", "coa_vial_size_mg", "coa_purity_pct")
 RECON_FIELDS = ("supply_type", "bac_priority", "bac_volume")      # what a Supply item is; how BAC water is ranked and how big its bottle is
@@ -77,7 +77,7 @@ def _group_contacts(form: dict[str, list[str]]) -> dict[int, dict[str, str]]:
 
 _NEW_LINE_ITEM_FIELDS = ("mode", "item_id", "name", "category", "supply_type", "medium", "vial_size_mg",
                         "vial_size_unit", "volume_ml", "units_per_package", "purchasing_unit", "storage", "notes",
-                        "quantity", "cost", "lot_number", "expiration_date", "coa_vial_size_mg",
+                        "ordered_as", "quantity", "cost", "lot_number", "expiration_date", "coa_vial_size_mg",
                         "coa_purity_pct")
 
 
@@ -290,15 +290,19 @@ def _parse_supply_line_item(line_raw: dict[str, str], prefix: str, errors: dict)
             "vendor_id": None, "vendor": None, "bac_priority": None, "low_stock_threshold": None, "local_seller": False}
 
 
-KIT_VIALS = 10
+def _ordered_unit(posted: str, default, sold_in_vials: bool, field: str, errors: dict):
+    """Vials or kits for one order line. Supplies, pills, drops and pens are never kits of vials."""
+    unit = _parse_choice(PurchasingUnit, posted or "", default, field, errors)
+    return unit if sold_in_vials else PurchasingUnit.INDIVIDUAL
 
 
-def _in_vials(line_values: dict, purchasing_unit) -> dict:
-    """The order line with its quantity counted in vials. Stock is counted in vials everywhere, so an order of kits of 10 is stored as ten vials for
-    each kit (1 kit ordered = 10 vials to check in). Anything sold singly is unchanged."""
-    if purchasing_unit != PurchasingUnit.KIT_OF_10 or not line_values.get("quantity"):
-        return line_values
-    return {**line_values, "quantity": line_values["quantity"] * KIT_VIALS}
+def _as_ordered(line_values: dict, unit) -> dict:
+    """The order line as stored. The form gives how many were ordered and the price of one; the line keeps its total, and its quantity in vials
+    (stock is counted in vials everywhere, so 1 kit ordered = 10 vials to check in)."""
+    quantity, price = line_values["quantity"], line_values["cost_cents"]
+    return {**line_values, "ordered_as": unit,
+            "quantity": quantity * KIT_VIALS if unit == PurchasingUnit.KIT_OF_10 else quantity,
+            "cost_cents": None if price is None else price * quantity}
 
 
 def _parse_order_line_fields(raw: dict[str, str], *, prefix: str = "") -> tuple[dict, dict]:
@@ -374,7 +378,7 @@ def _price_recall_map(session: Session, uid: int) -> dict[int, dict[str, float]]
     table."""
     shared_owner_ids = accepted_owner_ids(uid, ShareCategory.INVENTORY)
     rows = session.execute(
-        select(Order.vendor_id, InventoryItem.name, OrderItem.cost_cents)
+        select(Order.vendor_id, InventoryItem.name, OrderItem)
         .join(OrderItem, OrderItem.order_id == Order.id)
         .join(InventoryItem, OrderItem.inventory_item_id == InventoryItem.id)
         .where(Order.vendor_id.is_not(None), OrderItem.cost_cents.is_not(None),
@@ -382,11 +386,11 @@ def _price_recall_map(session: Session, uid: int) -> dict[int, dict[str, float]]
         .order_by(Order.order_date.desc(), OrderItem.id.desc())
     ).all()
     result: dict[int, dict[str, float]] = {}
-    for vendor_id, item_name, cost_cents in rows:
+    for vendor_id, item_name, li in rows:
         by_name = result.setdefault(vendor_id, {})
-        key = item_name.strip().lower()
+        key = item_name.strip().lower() + ("|kit_of_10" if li.unit_kind == PurchasingUnit.KIT_OF_10 else "")
         if key not in by_name:  # first hit per (vendor, name) wins -- rows are already newest-first
-            by_name[key] = cost_cents / 100
+            by_name[key] = li.unit_price_cents / 100
     return result
 
 
@@ -936,7 +940,9 @@ async def create_item(request: Request, session: Session = Depends(get_session),
     if category != Category.SUPPLY:
         order = Order(**order_header)
         session.add(order)
-        li = OrderItem(**_in_vials(order_line, item.purchasing_unit), coa_filename=coa_filename)
+        unit = _ordered_unit(raw["purchasing_unit"], PurchasingUnit.INDIVIDUAL, item.sold_in_vials, "purchasing_unit", errors)
+        item.purchasing_unit = unit
+        li = OrderItem(**_as_ordered(order_line, unit), coa_filename=coa_filename)
         item.order_items.append(li)
         order.items.append(li)
     session.add(item)
@@ -1028,10 +1034,12 @@ async def create_multi_item_order(request: Request, session: Session = Depends(g
 
         line_values, line_val_errors = _parse_order_line_fields(line_raw, prefix=prefix)
         line_errors.update(line_val_errors)
+        posted_unit = line_raw["ordered_as"] or line_raw["purchasing_unit"]
+        _parse_choice(PurchasingUnit, posted_unit, None, f"{prefix}ordered_as", line_errors)
 
         errors.update(line_errors)
         parsed_lines.append({"index": i, "existing_item": existing_item,
-                             "new_item_values": new_item_values, "line_values": line_values})
+                             "new_item_values": new_item_values, "line_values": line_values, "posted_unit": posted_unit})
 
     coa_filenames: dict[int, str | None] = {}
     if not errors:
@@ -1103,7 +1111,9 @@ async def create_multi_item_order(request: Request, session: Session = Depends(g
                 session.add(item)
             else:
                 item = _item_for_new_line(session, item)
-            li = OrderItem(**_in_vials(line["line_values"], item.purchasing_unit), coa_filename=coa_filenames[line["index"]])
+            unit = _ordered_unit(line["posted_unit"], item.purchasing_unit or PurchasingUnit.INDIVIDUAL, item.sold_in_vials, "ordered_as", {})
+            item.purchasing_unit = unit
+            li = OrderItem(**_as_ordered(line["line_values"], unit), coa_filename=coa_filenames[line["index"]])
             item.order_items.append(li)
             order.items.append(li)
     session.commit()
@@ -1368,6 +1378,7 @@ async def add_order(item_id: int, request: Request, session: Session = Depends(g
     header_values = _parse_order_header_fields(raw, session, uid, errors)
     line_values, line_errors = _parse_order_line_fields(raw)
     errors.update(line_errors)
+    unit = _ordered_unit(raw["ordered_as"], item.purchasing_unit, item.sold_in_vials, "ordered_as", errors)
 
     coa_filename = None
     if not errors and coa:
@@ -1388,7 +1399,8 @@ async def add_order(item_id: int, request: Request, session: Session = Depends(g
     order = Order(**header_values)
     session.add(order)
     item = _item_for_new_line(session, item)
-    li = OrderItem(**_in_vials(line_values, item.purchasing_unit), coa_filename=coa_filename)
+    item.purchasing_unit = unit
+    li = OrderItem(**_as_ordered(line_values, unit), coa_filename=coa_filename)
     # item (unlike a freshly created item in create_item) is already persistent here, so the first
     # of these two appends that touches its not-yet-loaded order_items collection triggers a
     # premature autoflush -- before the *other* side of the association is wired up in memory --
@@ -1465,6 +1477,13 @@ async def update_order(item_id: int, order_item_id: int, request: Request,
     header_values = _parse_order_header_fields(raw, session, uid, errors)
     line_values, line_errors = _parse_order_line_fields(raw)
     errors.update(line_errors)
+    unit = _ordered_unit(raw["ordered_as"], PurchasingUnit.INDIVIDUAL, li.inventory_item.sold_in_vials, "ordered_as", errors)
+    if not line_errors:
+        # Saved as it was shown: keep the stored total, which an older line may not divide evenly.
+        if (unit == li.unit_kind and line_values["quantity"] == li.units_ordered and line_values["cost_cents"] == li.unit_price_cents):
+            line_values = {**line_values, "ordered_as": unit, "quantity": li.quantity, "cost_cents": li.cost_cents}
+        else:
+            line_values = _as_ordered(line_values, unit)
 
     new_arrival_date = li.order.arrival_date
     if li.order.arrival_date is not None:

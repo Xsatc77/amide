@@ -93,7 +93,7 @@ def test_an_item_left_off_can_be_added_to_an_order_that_has_not_arrived(client, 
     assert r.status_code == 303
     with SessionLocal() as s:
         line = s.query(OrderItem).filter_by(order_id=order_id, inventory_item_id=extra).one()
-        assert (line.quantity, line.cost_cents, line.lot_number, line.received_quantity) == (3, 1250, "L9", None)
+        assert (line.quantity, line.cost_cents, line.lot_number, line.received_quantity) == (3, 3750, "L9", None)
 
 
 def test_an_item_added_to_a_checked_in_order_counts_as_received_now(client, me):

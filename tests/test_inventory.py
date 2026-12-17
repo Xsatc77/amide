@@ -68,7 +68,7 @@ def test_create_full_item_with_coa(client, db):
     [li] = item.order_items
     assert li.quantity == 5
     assert li.order.vendor == "Acme Labs"
-    assert li.cost_cents == 104550
+    assert li.cost_cents == 522750     # 5 at $1,045.50 each
     assert li.coa_filename.endswith(".png")
     assert (config.COA_DIR / li.coa_filename).read_bytes() == PNG
 
@@ -364,7 +364,7 @@ def test_add_medicine_item_creates_item_and_first_order(client, db):
         assert item.available_count == 0  # not arrived yet -- in transit
         li = item.order_items[0]
         assert li.quantity == 10 and li.order.tracking_number == "LY123" and li.lot_number == "LOT1"
-        assert li.cost_cents == 8400 and li.order.tax_cents == 500 and li.order.shipping_cents == 1000
+        assert li.cost_cents == 84000 and li.order.tax_cents == 500 and li.order.shipping_cents == 1000
 
 
 def test_add_supply_item_has_no_order(client, db):
@@ -1169,7 +1169,7 @@ def test_add_medicine_item_creates_item_and_first_order_header_and_line(client, 
         item = s.scalar(select(InventoryItem).where(InventoryItem.name == "Retatrutide"))
         assert item.available_count == 0  # not checked in yet -- in transit
         [li] = item.order_items
-        assert li.quantity == 10 and li.lot_number == "LOT1" and li.cost_cents == 8400
+        assert li.quantity == 10 and li.lot_number == "LOT1" and li.cost_cents == 84000
         assert li.received_quantity is None
         assert li.order.tracking_number == "LY123" and li.order.tax_cents == 500 and li.order.shipping_cents == 1000
         assert li.order.arrival_date is None  # arrival only happens via check-in (Task 3)
@@ -1190,7 +1190,7 @@ def test_editing_a_line_before_checkin_updates_header_and_line_together(client, 
     assert r.status_code == 303
     with SessionLocal() as s:
         li = s.get(InventoryItem, item_id).order_items[0]
-        assert li.quantity == 12 and li.cost_cents == 9000
+        assert li.quantity == 12 and li.cost_cents == 108000
         assert li.order.tracking_number == "LY999"
 
 
@@ -1696,7 +1696,7 @@ def test_item_detail_shows_total_cost_column(client, db):
         item_id = s.scalar(select(InventoryItem.id).where(InventoryItem.name == "Retatrutide"))
     t = html.unescape(client.get(f"/inventory/{item_id}").text)
     assert "Total cost" in t
-    assert "$90.00" in t  # $80 cost + all $10 shipping, since it's the only line on this order
+    assert "$810.00" in t  # 10 at $80 + all $10 shipping, since it's the only line on this order
 
 
 # ---------------------------------------------------------------- Final review fixes

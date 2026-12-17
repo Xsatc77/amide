@@ -225,7 +225,7 @@
   const orderFields = [
     "quantity", "order_date", "shipped_date", "arrival_date", "tracking_site", "tracking_number",
     "vendor", "lot_number", "cost", "tax", "shipping", "expiration_date",
-    "coa_vial_size_mg", "coa_purity_pct", "received_quantity", "line_medium",
+    "coa_vial_size_mg", "coa_purity_pct", "received_quantity", "line_medium", "ordered_as",
   ];
 
   document.querySelectorAll('[data-action="add-order"]').forEach((btn) => btn.addEventListener("click", () => {
@@ -532,6 +532,7 @@
   const linesContainer = dialog.querySelector("[data-lines-container]");
   const template = document.getElementById("new-order-line-template");
   let lineCount = 0;
+  const rules = JSON.parse(document.getElementById("inv-rules").textContent);     // which fields each medium uses
 
   // ---- vendor branch: is this a new vendor, or an existing one from the dropdown? ----
   const vendorGroupExisting = dialog.querySelector('[data-vendor-group="existing"]');
@@ -576,11 +577,11 @@
   // from for an item of the same name (Step 5). priceRecallData is keyed by vendor id (as a
   // string, since it travels through JSON) -> lowercased item name -> dollars. Scoped server-side
   // to this viewer's own visible order history -- see _price_recall_map in inventory.py. ----
-  function priceRecallCost(vendorId, itemName) {
+  function priceRecallCost(vendorId, itemName, unit) {
     if (!vendorId || !itemName) return null;
     const forVendor = priceRecallData[String(vendorId)];
     if (!forVendor) return null;
-    const cost = forVendor[itemName.trim().toLowerCase()];
+    const cost = forVendor[itemName.trim().toLowerCase() + (unit === "kit_of_10" ? "|kit_of_10" : "")];
     return cost === undefined ? null : cost;
   }
 
@@ -615,15 +616,17 @@
     } else {
       itemName = fieldset.querySelector("[data-line-item-name]")?.value || null;
     }
-    const cost = priceRecallCost(vendorSelect.value, itemName);
+    const cost = priceRecallCost(vendorSelect.value, itemName, fieldset.querySelector("[data-ordered-as]").value);
     if (cost != null) {
       markRecalled(costInput, cost.toFixed(2));
+      syncLineMath(fieldset);
     } else if (costInput.dataset.recalled === "1") {
       // Was auto-filled for a previous vendor/item selection that no longer applies (e.g. the
       // vendor changed, or this line's item changed) and nothing matches the new one -- clear it
       // rather than leave the stale recalled value in place.
       costInput.value = "";
       clearRecallMarker(costInput);
+      syncLineMath(fieldset);
     }
   }
 
@@ -637,6 +640,7 @@
       if (costInput && costInput.dataset.recalled === "1") {
         costInput.value = "";
         clearRecallMarker(costInput);
+        syncLineMath(fieldset);
       }
     });
   }
@@ -689,11 +693,20 @@
     const fieldset = fragment.querySelector("[data-line]");
     syncLineMode(fieldset);
     fieldset.querySelectorAll('[data-line-mode]').forEach((radio) =>
-      radio.addEventListener("change", () => { syncLineMode(fieldset); applyPriceRecall(fieldset); }));
+      radio.addEventListener("change", () => { syncLineMode(fieldset); syncLineUnit(fieldset); applyPriceRecall(fieldset); }));
     fieldset.querySelector('[data-action="remove-line"]').addEventListener("click", () => fieldset.remove());
-    fieldset.querySelectorAll('input[name$="-category"]').forEach((radio) => radio.addEventListener("change", () => syncLineCategory(fieldset)));
+    fieldset.querySelectorAll('input[name$="-category"]').forEach((radio) => radio.addEventListener("change", () => { syncLineCategory(fieldset); syncLineUnit(fieldset); }));
+    fieldset.querySelector('select[name$="-medium"]').addEventListener("change", () => { syncLineCategory(fieldset); syncLineUnit(fieldset); });
     syncLineCategory(fieldset);
-    fieldset.querySelector("[data-line-item-select]").addEventListener("change", () => applyPriceRecall(fieldset));
+    syncLineUnit(fieldset);
+    fieldset.querySelector("[data-ordered-as]").addEventListener("change", () => { syncLineUnit(fieldset); applyPriceRecall(fieldset); });
+    fieldset.querySelectorAll('[name$="-quantity"], [name$="-cost"]').forEach((input) => input.addEventListener("input", () => syncLineMath(fieldset)));
+    fieldset.querySelector("[data-line-item-select]").addEventListener("change", (e) => {
+      const unit = e.target.selectedOptions[0]?.dataset.unit;                      // start as this item was last bought
+      if (unit) fieldset.querySelector("[data-ordered-as]").value = unit;
+      syncLineUnit(fieldset);
+      applyPriceRecall(fieldset);
+    });
     fieldset.querySelector("[data-line-item-name]").addEventListener("blur", () => applyPriceRecall(fieldset));
     const costInput = fieldset.querySelector('[name$="-cost"]');
     if (costInput) wireCostRecallInput(costInput);
@@ -705,6 +718,50 @@
     const supply = fieldset.querySelector('input[name$="-category"]:checked')?.value === "Supply";
     fieldset.querySelectorAll("[data-supply-field]").forEach((el) => { el.hidden = !supply; });
     fieldset.querySelectorAll("[data-new-field], [data-medicine-only]").forEach((el) => { el.hidden = supply; });
+    // Volume and units per package only when the chosen medium uses them.
+    const rule = rules[fieldset.querySelector('select[name$="-medium"]').value] || { required: [], optional: [] };
+    for (const name of ["volume_ml", "units_per_package"]) {
+      const used = rule.required.includes(name) || (rule.optional || []).includes(name);
+      fieldset.querySelector(`[data-new-field="${name}"]`).hidden = supply || !used;
+    }
+  }
+
+  // Supplies, pills, drops and pens are not sold as kits of vials.
+  function lineSoldInVials(fieldset) {
+    if ((fieldset.querySelector('[data-line-mode]:checked')?.value || "existing") === "existing") {
+      return fieldset.querySelector("[data-line-item-select]").selectedOptions[0]?.dataset.vials !== "no";
+    }
+    if (fieldset.querySelector('input[name$="-category"]:checked')?.value === "Supply") return false;
+    return !["Pill", "Drops", "Autoinjector"].includes(fieldset.querySelector('select[name$="-medium"]').value);
+  }
+
+  function syncLineUnit(fieldset) {
+    const select = fieldset.querySelector("[data-ordered-as]");
+    const vials = lineSoldInVials(fieldset);
+    select.options[0].textContent = vials ? "Vials" : "Each";
+    select.options[1].disabled = !vials;
+    if (!vials) select.value = "individual";
+    const one = select.value === "kit_of_10" ? "kit" : vials ? "vial" : "item";
+    fieldset.querySelector("[data-price-label]").textContent = `Price per ${one} ($)`;
+    syncLineMath(fieldset);
+  }
+
+  // "2 vials × $40.00 = $80.00", so the total is seen before saving.
+  function syncLineMath(fieldset) {
+    const out = fieldset.querySelector("[data-line-math]");
+    const count = Number(fieldset.querySelector('[name$="-quantity"]').value);
+    const priceText = fieldset.querySelector('[name$="-cost"]').value;
+    const kit = fieldset.querySelector("[data-ordered-as]").value === "kit_of_10";
+    out.hidden = !(Number.isInteger(count) && count > 0 && (kit || priceText !== ""));
+    if (out.hidden) return;
+    const noun = kit ? "kit" : lineSoldInVials(fieldset) ? "vial" : "item";
+    const parts = [];
+    if (priceText !== "") {
+      const price = Number(priceText);
+      parts.push(`${count} ${noun}${count === 1 ? "" : "s"} × $${price.toFixed(2)} = $${(count * price).toFixed(2)}`);
+    }
+    if (kit) parts.push(`${count * 10} vials to check in`);
+    out.textContent = parts.join(" · ");
   }
 
   function syncLineMode(fieldset) {
@@ -766,6 +823,8 @@
           el.value = value;
         }
       }
+      syncLineCategory(fieldset);
+      syncLineUnit(fieldset);
       for (const [field, message] of Object.entries(errorData.errors || {})) {
         const prefix = `lines-${i}-`;
         if (!field.startsWith(prefix)) continue;

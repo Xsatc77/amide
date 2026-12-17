@@ -51,7 +51,8 @@
 
   <ul class="order-lines">
     {% for item, li in card.lines %}
-    <li><a href="/inventory/{{ item.id }}">{{ item.name }}</a> &times; {{ li.quantity }}{% if li.cost_cents is not none %} &middot; {{ li.cost | money }}{% endif %}{% if li.received_quantity is not none %} <span class="muted small">(received {{ li.received_quantity }})</span>{% endif %}
+    {% set n = li.units_ordered %}
+    <li><a href="/inventory/{{ item.id }}">{{ item.name }}</a> &times; {{ n }}{% if li.unit_noun %} {{ li.unit_noun }}{{ '' if n == 1 else 's' }}{% endif %}{% if li.unit_kind.value == 'kit_of_10' %} ({{ li.quantity }} vials){% endif %}{% if li.cost_cents is not none %}{% if li.unit_price_cents * n == li.cost_cents %} at {{ (li.unit_price_cents / 100) | money }} = {{ li.cost | money }}{% else %} &middot; {{ li.cost | money }}{% endif %}{% endif %}{% if li.received_quantity is not none %} <span class="muted small">(received {{ li.received_quantity }})</span>{% endif %}
       <a class="btn" href="/inventory/{{ item.id }}?edit_order={{ li.id }}">Edit</a>
       {% if card.can_remove %}
       <details class="order-remove">
@@ -89,9 +90,10 @@
           <option value="">Choose an item</option>
           {% for it in my_items if it.id not in here %}<option value="{{ it.id }}">{{ it.name }}{% if it.lot_label %} ({{ it.lot_label }}){% endif %}</option>{% endfor %}
         </select></label>
+      <label class="field"><span>Ordered as</span><select name="ordered_as"><option value="individual">Vials (or single items)</option><option value="kit_of_10">Kits of 10 vials</option></select></label>
       <label class="field"><span>Quantity</span><input name="quantity" inputmode="numeric" required></label>
-      {% if o.arrival_date %}<label class="field"><span>Received (leave blank for all)</span><input name="received_quantity" inputmode="numeric"></label>{% endif %}
-      <label class="field"><span>Cost ($, optional)</span><input name="cost" inputmode="decimal"></label>
+      {% if o.arrival_date %}<label class="field"><span>Vials received (leave blank for all)</span><input name="received_quantity" inputmode="numeric"></label>{% endif %}
+      <label class="field"><span>Price of one vial or kit ($, optional)</span><input name="cost" inputmode="decimal"></label>
       <label class="field"><span>Lot number (optional)</span><input name="lot_number" maxlength="100"></label>
       <label class="field"><span>Expiration date (optional)</span><input type="date" name="expiration_date"></label>
       <button type="submit" class="btn btn-primary">Add to order</button>

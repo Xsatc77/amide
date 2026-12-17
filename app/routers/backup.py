@@ -66,7 +66,7 @@ def _order_row(li) -> dict:
         "order_date": _iso(li.order.order_date), "shipped_date": _iso(li.order.shipped_date),
         "arrival_date": _iso(li.order.arrival_date), "tracking_site": li.order.tracking_site,
         "tracking_number": li.order.tracking_number, "vendor": li.order.vendor,
-        "lot_number": li.lot_number, "cost": li.cost,
+        "lot_number": li.lot_number, "cost": li.cost, "ordered_as": li.ordered_as.value if li.ordered_as else None,
         "tax": (li.allocated_tax_cents / 100) if li.allocated_tax_cents else None,
         "shipping": (li.allocated_shipping_cents / 100) if li.allocated_shipping_cents else None,
         "expiration_date": _iso(li.expiration_date),
@@ -382,6 +382,7 @@ def _import_inventory_row(session: Session, uid: int, row: dict) -> None:
             quantity=_count(o.get("quantity"), 1), received_quantity=None if received_quantity is None else _count(received_quantity, 0),
             lot_number=o.get("lot_number"),
             cost_cents=_cents(o.get("cost")),
+            ordered_as=PurchasingUnit(o["ordered_as"]) if o.get("ordered_as") else None,
             expiration_date=date.fromisoformat(o["expiration_date"]) if o.get("expiration_date") else None,
             coa_vial_size_mg=_positive(o.get("coa_vial_size_mg")), coa_purity_pct=_positive(o.get("coa_purity_pct")),
         )

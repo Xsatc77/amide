@@ -74,6 +74,6 @@ def test_the_item_page_order_form_counts_kits_as_well(client):
     assert all_quantities("Kitorder E") == [10, 10]
 
 
-def test_the_new_order_form_offers_sold_as(client):
+def test_the_new_order_form_offers_ordered_as(client):
     page = html.unescape(client.get("/inventory").text)
-    assert "Sold as" in page and "Kit of 10 vials" in page
+    assert "Ordered as" in page and "Kits of 10 vials" in page
