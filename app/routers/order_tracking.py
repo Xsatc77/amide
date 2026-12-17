@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app import clock
 from app.auth.deps import current_user_id
 from app.db import get_session
+from app.inventory.order_totals import order_totals
 from app.inventory.tracking import DEFAULT_DELAY_DAYS, STATUS_LABELS, build_timeline, tracking_link
 from app import uploads
 from app.models import Category, InventoryItem, Order, OrderItem, User
@@ -44,7 +45,8 @@ def _cards(session: Session, uid: int, status: str) -> list[dict]:
         order = entry["order"]
         timeline = build_timeline(order, today, delay)
         if status == "all" or (status == "" and timeline["status"] != "checked_in") or status == timeline["status"]:
-            cards.append({**entry, "timeline": timeline, "link": tracking_link(order.tracking_site, order.tracking_number), "can_remove": can_remove_lines(order)})
+            cards.append({**entry, "timeline": timeline, "link": tracking_link(order.tracking_site, order.tracking_number), "can_remove": can_remove_lines(order),
+                          "totals": order_totals(order, [line for _, line in entry["lines"]])})
     return cards
 
 
