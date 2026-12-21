@@ -2,6 +2,7 @@
 
 import html
 import re
+from datetime import date, timedelta
 
 import pytest
 
@@ -49,7 +50,8 @@ def test_the_arms_and_legs_get_a_line_to_the_box_and_neck_waist_hips_sit_above_o
 
 
 def test_a_note_is_saved_with_the_entry_and_shown_as_an_info_icon_beside_that_measurement(client):
-    client.post("/measurements", data={"measured_at": "2026-09-20", "waist_in": "40", "note__waist_in": "Measured after lunch", "note__weight_lbs": "  "})
+    recent = (date.today() - timedelta(days=3)).isoformat()          # the page lists only recent entries, so a fixed date ages out
+    client.post("/measurements", data={"measured_at": recent, "waist_in": "40", "note__waist_in": "Measured after lunch", "note__weight_lbs": "  "})
     with SessionLocal() as s:
         row = s.query(BodyMeasurement).one()
         assert row.notes == {"waist_in": "Measured after lunch"}                               # a blank note is not kept

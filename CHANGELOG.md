@@ -3,6 +3,8 @@
 Newest first. Dates are when the work was done.
 
 ## v1.0.4 (2026-10)
+- A dose bigger than what is left in the open vial now warns on Today and in the injection picker, with a Reconstitute A New Vial button. When another vial is open, the draw is split: the first vial gives all it has and the rest comes from the next one, in its own strength, so both vials stay right. Undo gives each vial its share back.
+- Logged Today: Drew From Two Vials puts right a dose that was counted all from one vial. Say how many units the first vial gave and the rest comes off the vial you pick.
 - New order: every item is entered as vials or kits, then a quantity, then the price of one. The form shows the multiplication, and the order card reads "2 vials at $40.00 = $80.00". Cost used to mean the total for the line; lines already entered are unchanged. Units per package and Volume show only for the mediums that use them.
 - Add item to this order now counts a kit as ten vials.
 - No low stock alert for an item that has never been in stock, or for the used-up entry of a product that is on order again.

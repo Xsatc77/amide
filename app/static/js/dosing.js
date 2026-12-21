@@ -41,7 +41,25 @@
     warn.hidden = !(capacity && data.dose_ml && data.dose_ml > capacity + 1e-9);
     warn.textContent = warn.hidden ? "" : `This draw (${Number(data.dose_ml.toFixed(3))} mL) is more than this ${capacity} mL syringe holds.`;
   }
-  syringeSelect.addEventListener("change", showUnits);
+  // The open vial may hold less than the draw: say so (and where the rest comes from), or offer a new vial to open first.
+  function showVialShort() {
+    const data = siteData[activeItem] || {};
+    const box = dialog.querySelector("[data-site-vial]");
+    const typed = Number(dialog.querySelector("[data-site-units]").value);
+    const needMl = data.on_syringe ? typed / perMl() : data.dose_ml;
+    const leftMl = data.vial_left_ml;
+    box.hidden = !(leftMl != null && needMl && needMl > leftMl + 1e-6);
+    if (box.hidden) return;
+    const show = (ml) => data.on_syringe ? `${Number((ml * perMl()).toFixed(1))} units` : `${Number(ml.toFixed(3))} mL`;
+    dialog.querySelector("[data-site-vial-text]").textContent = data.vial_next
+      ? `This vial has ${show(leftMl)}; the other ${show(needMl - leftMl)} will be drawn from your next open vial.`
+      : `This vial has only ${show(leftMl)} left and this draw is ${show(needMl)}.`;
+    const calc = dialog.querySelector("[data-site-vial-calc]");
+    calc.hidden = !!data.vial_next;
+    calc.href = data.calc_url || "/calculator";
+  }
+  syringeSelect.addEventListener("change", () => { showUnits(); showVialShort(); });
+  dialog.querySelector("[data-site-units]").addEventListener("input", showVialShort);
 
   // The dose due now, the last one actually injected, and a way into the calculator, for the item whose picker is open
   function fillInfo(itemId) {
@@ -54,6 +72,7 @@
     dialog.querySelector("[data-site-units-label]").textContent = data.dose_unit || "";
     dialog.querySelector("[data-site-units-title]").textContent = data.on_syringe ? "How Many Units?" : "Amount";            // units on the syringe only when the strength says how much to draw
     showUnits();
+    showVialShort();
   }
 
   // "Log dose" itself opens the picker for any item that needs a site -- picking one both fills

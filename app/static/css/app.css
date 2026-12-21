@@ -1917,3 +1917,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 
 /* New order: the quantity x price line under each item */
 .order-math { margin: 0; font-weight: 600; }
+
+/* Today: the open vial holds less than this dose */
+.vial-short { color: var(--warn, #b45309); margin-top: 4px; }

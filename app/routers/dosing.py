@@ -52,6 +52,33 @@ def _open_vial_for_item(session: Session, inventory_item_id: int) -> ActiveVial 
     )
 
 
+def _open_vials_for_item(session: Session, inventory_item_id: int) -> list[ActiveVial]:
+    """Every open (not discarded, not empty) vial of this item, in the order they are drawn from."""
+    return list(session.scalars(
+        select(ActiveVial)
+        .where(ActiveVial.inventory_item_id == inventory_item_id, ActiveVial.discarded_at.is_(None), ActiveVial.volume_remaining_ml > _EMPTY_EPSILON)
+        .order_by(ActiveVial.discard_by, ActiveVial.id)))
+
+
+def _plan_draws(session: Session, vial: ActiveVial, volume_ml: float) -> list[tuple[ActiveVial, float]]:
+    """How a draw of `volume_ml` is taken: all from `vial`, or, when it holds less, everything it has and the rest of the dose from the next open
+    vials (in each one's own strength, so a weaker second vial gives more mL). Only syringe vials split; a pen holds one dose at a time."""
+    if volume_ml <= vial.volume_remaining_ml + _EMPTY_EPSILON or vial.dispensing_method != DispensingMethod.SYRINGE or not vial.concentration_mg_ml:
+        return [(vial, volume_ml)]
+    draws = [(vial, vial.volume_remaining_ml)]
+    still_needed = (volume_ml - vial.volume_remaining_ml) * vial.concentration_mg_ml                 # the rest of the dose, in the vial's unit
+    for nxt in _open_vials_for_item(session, vial.inventory_item_id):
+        if nxt.id == vial.id or nxt.dispensing_method != DispensingMethod.SYRINGE or not nxt.concentration_mg_ml:
+            continue
+        ml = still_needed / nxt.concentration_mg_ml
+        if ml <= nxt.volume_remaining_ml + _EMPTY_EPSILON:
+            draws.append((nxt, ml))
+            return draws
+        draws.append((nxt, nxt.volume_remaining_ml))
+        still_needed -= nxt.volume_remaining_ml * nxt.concentration_mg_ml
+    return draws                                                                                    # the vials ran out: what is short is not in any vial
+
+
 def _dose_volume_ml(dose_value: float | None, dose_unit: DoseUnit, vial: ActiveVial) -> float | None:
     """None when the dose can't be converted to mL (no dose value, or IU against mass with no IU-per-mg on the vial). The dose is
     converted into the vial's own unit and divided by its concentration (per mL, in that unit)."""
@@ -198,6 +225,7 @@ def _log_item(session: Session, uid: int, protocol_id: int, item: ProtocolItem, 
         share = unit_use.units_for_dose(stock, effective_dose, item.dose_unit)
         if share is not None:
             units_taken = unit_use.take(stock, share)
+    draws = _plan_draws(session, vial, volume_ml) if vial is not None and volume_ml is not None else []
     pen = vial is not None and vial.dispensing_method == DispensingMethod.PEN
     if vial is not None:
         supplies = consumption.use_for_shot(session, uid, vial.dispensing_method, None if pen else picked)
@@ -210,7 +238,7 @@ def _log_item(session: Session, uid: int, protocol_id: int, item: ProtocolItem, 
         peptide_id=item.peptide_id, peptide_name=item.peptide.name, dose_value=effective_dose,
         dose_unit=item.dose_unit, route=item.route.value, scheduled_date=scheduled_date,
         scheduled_time_of_day=item.time_of_day, status=status, logged_at=datetime.now(timezone.utc),
-        injection_site=site, volume_ml=volume_ml, inventory_units=units_taken, stock_item_id=stock.id if units_taken else None, supplies_used=supplies or None,
+        injection_site=site, volume_ml=volume_ml, vial_draws=[{"vial_id": v.id, "ml": round(ml, 4)} for v, ml in draws] if len(draws) > 1 else None, inventory_units=units_taken, stock_item_id=stock.id if units_taken else None, supplies_used=supplies or None,
         fiber_g=stock.fiber_g_per_dose if stock is not None and vial is None and stock.fiber_g_per_dose else None,
     ))
 
@@ -220,9 +248,10 @@ def _log_item(session: Session, uid: int, protocol_id: int, item: ProtocolItem, 
         # what's left) must never leave a negative volume_remaining_ml. The dose still happened in
         # real life even if the vial's tracked volume was already imprecise -- clamp to 0 rather
         # than rejecting the log. Rounding after every write keeps residuals from compounding.
-        vial.volume_remaining_ml = round(max(0.0, vial.volume_remaining_ml - volume_ml), 4)
-        if vial.volume_remaining_ml <= _EMPTY_EPSILON:
-            empty_vial_id = vial.id
+        for drawn_from, ml in draws:
+            drawn_from.volume_remaining_ml = round(max(0.0, drawn_from.volume_remaining_ml - ml), 4)
+            if drawn_from.volume_remaining_ml <= _EMPTY_EPSILON and empty_vial_id is None:
+                empty_vial_id = drawn_from.id
     return empty_vial_id
 
 
@@ -292,6 +321,8 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
                 "dose_amount": syringe_units.get(item.protocol_item_id) or (f"{item.dose:g}" if item.dose else ""),
                 "dose_unit": "units" if item.protocol_item_id in syringe_units else item.unit,
                 "on_syringe": item.protocol_item_id in syringe_units,
+                "vial_left_ml": None if vial is None or vial.dispensing_method != DispensingMethod.SYRINGE else vial.volume_remaining_ml,
+                "vial_next": vial is not None and len(_open_vials_for_item(session, pi.inventory_item_id)) > 1,
                 "last_dose": _last_dose_for_peptide(session, uid, item.peptide_id),
                 "calc_url": "/calculator?" + urlencode({k: v for k, v in calc.items() if v != ""}),
                 "sites": [{"value": s.value, "label": s.label} for s in sites],
@@ -309,6 +340,7 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
         holds[pi.id] = {"held_since": held.start_date if held else None, "options": [] if held else titration_hold.options(protocol, pi, today)}
 
     volume_text = {}
+    vial_short = {}                                       # protocol line -> the open vial holds less than this dose: what to say, and the way to open another
     reconstitute_urls = {}                                # protocol line -> the calculator link, for a powder with stock but no mixed vial yet
     for occ, item in due:
         pi = protocol_items_by_id.get(item.protocol_item_id)
@@ -329,7 +361,25 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
         if vol is None:
             continue
         verb = "Dial the pen to" if vial is not None and vial.dispensing_method.value == "pen" else "Draw to"
+        if vial is not None and vial.dispensing_method == DispensingMethod.SYRINGE and vol > vial.volume_remaining_ml + _EMPTY_EPSILON:
+            units = item.protocol_item_id in syringe_units
+            show = (lambda ml: f"{round(ml * SYRINGE_UNITS_PER_ML):g} units") if units else (lambda ml: f"{ml:.2f} mL")
+            more = _open_vials_for_item(session, pi.inventory_item_id)
+            vial_short[item.protocol_item_id] = {
+                "text": f"About {show(vial.volume_remaining_ml)} left in this vial; this dose needs {show(vol)}.",
+                "next": (f"{show(vial.volume_remaining_ml)} from this vial, then {show(vol - vial.volume_remaining_ml)} from your next open vial" if len(more) > 1 else None),
+                "url": "/calculator?" + urlencode({"inventory_item_id": pi.inventory_item_id, "dose_value": f"{item.dose:g}" if item.dose else "", "dose_unit": item.unit}) if len(more) <= 1 else None}
         volume_text[item.protocol_item_id] = f"{verb} {vol:.2f} mL" + (f" ({syringe_units[item.protocol_item_id]} units)" if item.protocol_item_id in syringe_units else "")
+
+    split_options = {}                                    # logged dose -> the other open vials it may have finished in (a dose that ran past its vial)
+    for entry in todays_logs:
+        if entry.active_vial_id is None or entry.volume_ml is None or entry.vial_draws or entry.status == DoseStatus.SKIPPED:
+            continue
+        drawn = session.get(ActiveVial, entry.active_vial_id)
+        others = [v for v in _open_vials_for_item(session, drawn.inventory_item_id) if v.id != drawn.id and v.owner_id == uid] if drawn is not None else []
+        if others:
+            split_options[entry.id] = {"units": round(entry.volume_ml * SYRINGE_UNITS_PER_ML, 1),
+                                       "vials": [{"id": v.id, "label": f"mixed {v.date_mixed.strftime('%m/%d/%Y')}, {round(v.volume_remaining_ml * SYRINGE_UNITS_PER_ML):g} units left"} for v in others]}
 
     # A dose that just emptied its vial (see log_dose's empty-vial redirect) surfaces a small
     # dismissible banner naming the vial, mirroring the existing expiry-prompt convention
@@ -344,7 +394,7 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
 
     return templates.TemplateResponse(request, "dosing/today.html", {
         "holds": holds, "due": due, "today": today, "today_iso": today.isoformat(), "site_data": site_data,
-        "volume_text": volume_text, "reconstitute_urls": reconstitute_urls, "syringe_units": syringe_units, "empty_vial": empty_vial, "workout_days_due": workout_days_due, "workout_move_dates": workout_move_dates, "workouts_coming_up": workout_moves.coming_up(session, uid, today),
+        "volume_text": volume_text, "vial_short": vial_short, "split_options": split_options, "reconstitute_urls": reconstitute_urls, "syringe_units": syringe_units, "empty_vial": empty_vial, "workout_days_due": workout_days_due, "workout_move_dates": workout_move_dates, "workouts_coming_up": workout_moves.coming_up(session, uid, today),
         "logged_today": todays_logs, "silhouette_shape": silhouette_shape, "syringes": syringe.options(session, uid),
     })
 
@@ -453,7 +503,12 @@ async def undo_dose(request: Request, session: Session = Depends(get_session),
     if log is None or log.owner_id != uid:
         raise HTTPException(404, "Dose log not found")
 
-    if log.active_vial_id is not None and log.volume_ml is not None:
+    if log.vial_draws:                                                      # the dose ran past its vial: each vial gets back what it gave
+        for draw in log.vial_draws:
+            vial = session.get(ActiveVial, draw["vial_id"])
+            if vial is not None and vial.owner_id == uid:
+                vial.volume_remaining_ml = round(vial.volume_remaining_ml + draw["ml"], 4)
+    elif log.active_vial_id is not None and log.volume_ml is not None:
         vial = session.get(ActiveVial, log.active_vial_id)
         if vial is not None:
             vial.volume_remaining_ml = round(vial.volume_remaining_ml + log.volume_ml, 4)
@@ -469,6 +524,43 @@ async def undo_dose(request: Request, session: Session = Depends(get_session),
             unit_use.give_back(stock, log.inventory_units)
 
     session.delete(log)
+    session.commit()
+    return RedirectResponse(_back(form), status_code=303)
+
+
+@router.post("/today/split-draw")
+async def split_draw(request: Request, session: Session = Depends(get_session), uid: int = Depends(current_user_id)):
+    """Put right a dose that was logged against one vial when the draw really finished in another (a vial mixed mid-draw): say how many units the
+    first vial gave and the rest is taken from the other vial. The first vial is only given back what it never lost."""
+    form = await request.form()
+    log = session.get(DoseLog, parse_int(str(form.get("dose_log_id") or "")) or 0)
+    if log is None or log.owner_id != uid:
+        raise HTTPException(404, "Dose log not found")
+    first = session.get(ActiveVial, log.active_vial_id) if log.active_vial_id is not None else None
+    other = session.get(ActiveVial, parse_int(str(form.get("other_vial_id") or "")) or 0)
+    try:
+        first_units = float(str(form.get("first_units") or "").strip())
+    except ValueError:
+        first_units = -1.0
+    per_ml = syringe.units_per_ml(None)
+    total = log.volume_ml
+    problem = None
+    if first is None or total is None or log.vial_draws:
+        problem = "This dose was not drawn from one vial, or was already split. Undo it and log it again to change it."
+    elif other is None or other.owner_id != uid or other.id == first.id or other.inventory_item_id != first.inventory_item_id or other.discarded_at is not None \
+            or not other.concentration_mg_ml or not first.concentration_mg_ml:
+        problem = "Choose another open vial of the same medicine."
+    elif not 0 <= first_units / per_ml < total:
+        problem = f"The first vial gave between 0 and {round(total * per_ml, 1):g} units."
+    if problem:
+        raise HTTPException(422, problem)
+    first_ml = first_units / per_ml
+    other_ml = (total - first_ml) * first.concentration_mg_ml / other.concentration_mg_ml
+    if first.volume_remaining_ml > _EMPTY_EPSILON:                    # it was not clamped at empty, so it lost the whole draw: give back what it never gave
+        first.volume_remaining_ml = round(first.volume_remaining_ml + total - first_ml, 4)
+    other.volume_remaining_ml = round(max(0.0, other.volume_remaining_ml - other_ml), 4)
+    log.vial_draws = [{"vial_id": first.id, "ml": round(first_ml, 4)}, {"vial_id": other.id, "ml": round(other_ml, 4)}]
+    log.volume_ml = round(first_ml + other_ml, 4)
     session.commit()
     return RedirectResponse(_back(form), status_code=303)
 
