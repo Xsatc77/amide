@@ -25,6 +25,22 @@ from app.models import (  # noqa: E402
 from sqlalchemy import select, update  # noqa: E402
 
 
+# A run takes minutes and many test files fix "today" when they are collected. If the run crosses midnight the app would say a
+# different day than those tests do, so the app's clock holds the date it had when the run began.
+from datetime import date as _date  # noqa: E402
+from app import clock as _clock  # noqa: E402
+
+_RUN_DAY = _date.today()
+_real_today = _clock.today
+
+
+def _frozen_today():
+    return _RUN_DAY if _clock._zone.get() is None else _real_today()
+
+
+_clock.today = _frozen_today
+
+
 TEST_USER = "Tester"
 TEST_PASSWORD = "Test1!"
 
