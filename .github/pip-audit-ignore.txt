@@ -1,2 +1,7 @@
 # One advisory id per line (for example PYSEC-0000-00000 or GHSA-xxxx-xxxx-xxxx), each with a comment saying why it is accepted.
 # Empty on purpose: the audit job fails on every known vulnerability in requirements.lock and requirements-watcher.lock.
+
+# Pillow ImageMath integer divide/modulo crash on a crafted mode-I image (GHSA-rr9w-vmjp-9cg9). Amide never calls ImageMath, so the
+# flaw cannot be reached. Pillow 13.0.0 is the newest release and has no fix yet. Remove this when a fixed Pillow ships and the lock moves to it.
+CVE-2026-137940
+GHSA-rr9w-vmjp-9cg9
