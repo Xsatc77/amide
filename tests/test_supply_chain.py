@@ -102,7 +102,14 @@ def test_workflow_checkouts_do_not_persist_credentials_and_the_audit_runs():
     assert "pip-audit" in audit and "--require-hashes" in audit and "requirements.lock" in audit
     assert "audit" in data["jobs"]["docker"]["needs"]
     ignore = (ROOT / ".github/pip-audit-ignore.txt").read_text(encoding="utf-8")
-    assert not [l for l in ignore.splitlines() if l.strip() and not l.strip().startswith("#")]
+    lines = ignore.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip() and not line.strip().startswith("#"):         # an accepted advisory id needs a comment saying why, right above it
+            assert i > 0 and lines[i - 1].strip(), f"{line.strip()} has no comment above it"
+            j = i
+            while j > 0 and lines[j - 1].strip() and not lines[j - 1].strip().startswith("#"):
+                j -= 1                                                 # ids that share one comment sit together
+            assert j > 0 and lines[j - 1].strip().startswith("#"), f"{line.strip()} has no comment above it"
 
 
 def test_dependabot_watches_packages_images_and_actions():
