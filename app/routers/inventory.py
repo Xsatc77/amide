@@ -19,6 +19,7 @@ from app.auth.sessions import now_utc
 from app.db import get_session
 from app.inventory.consumption import BAC_BOTTLE_DAYS, LYOPHILIZED_SHELF_DAYS, apply_plan, plan_pen_conversion
 from app.inventory import calibrate, supply_stock, symbols
+from app.inventory.dose_check import oversized_doses
 from app.inventory.gauge import vial_gauges
 from app.inventory.symbol import symbol
 from app.inventory.groups import group_items, lot_covering, lots, medium_of, single_rows, sort_use_first
@@ -906,6 +907,7 @@ def item_detail(item_id: int, request: Request, session: Session = Depends(get_s
         "is_owner": item.owner_id == uid,
         "arrived": arrived,
         "sorted_order_items": sorted(item.order_items, key=lambda li: (li.order.order_date, li.id), reverse=True),
+        "big_doses": oversized_doses(session, uid, item) if item.owner_id == uid else [],
         **_detail_context(session, item, uid),
     })
 
@@ -1122,6 +1124,19 @@ async def create_multi_item_order(request: Request, session: Session = Depends(g
     return RedirectResponse("/inventory", status_code=303)
 
 
+def _rescale_taken(item: InventoryItem, values: dict) -> None:
+    """"Taken so far" counts units of the item's Amount. Change the Amount and the same doses are a different share of a unit, so unless the edit
+    typed its own Taken figure, rescale it to keep the amount already taken the same (452 mg of a 250 mg bottle is 0.18 of a 2,500 mg one)."""
+    old_size, new_size = item.vial_size_mg, values.get("vial_size_mg")
+    if not (old_size and new_size and item.dosed_units and new_size != old_size and values.get("vial_size_unit") == item.vial_size_unit
+            and item.category == Category.MEDICINE and values.get("medium") != Medium.LYOPHILIZED):
+        return
+    typed = values.get("dosed_units")
+    if typed is not None and abs(typed - item.dosed_units) > 1e-3 * max(item.dosed_units, 1.0):
+        return                                                       # the person typed a Taken figure of their own: that one stands
+    values["dosed_units"] = round(item.dosed_units * old_size / new_size, 6)
+
+
 @router.post("/inventory/{item_id}")
 async def update_item(item_id: int, request: Request, session: Session = Depends(get_session),
                       uid: int = Depends(current_user_id)):
@@ -1141,6 +1156,7 @@ async def update_item(item_id: int, request: Request, session: Session = Depends
             **_detail_context(session, item, uid),
         }, status_code=422)
 
+    _rescale_taken(item, values)
     for key, value in values.items():
         if key == "category":
             continue  # never reassigned after creation

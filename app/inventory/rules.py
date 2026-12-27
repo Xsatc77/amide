@@ -33,6 +33,7 @@ FIELD_LABELS: dict[str, str] = {
 # the generic "Units per package" on a Pill item). Falls back to FIELD_LABELS when a medium has none.
 FIELD_LABEL_OVERRIDES: dict[Medium, dict[str, str]] = {
     Medium.AUTOINJECTOR: {"units_per_package": "Doses per pen"},
+    Medium.LIQUID: {"vial_size_mg": "Total amount in the whole bottle (strength × volume)"},
     Medium.PILL: {"vial_size_mg": "Amount per pill", "units_per_package": "Pills per bottle"},
     Medium.DROPS: {"units_per_package": "Doses per bottle (optional: then Amount is one dose)"},
     Medium.DUAL_CHAMBER: {"vial_size_mg": "Amount per cartridge"},

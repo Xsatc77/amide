@@ -20,7 +20,7 @@
   <dl class="kv">
     {% if item.category.value == 'Medicine' %}
     <dt>Medium</dt><dd>{{ item.medium.value if item.medium else '—' }}</dd>
-    <dt>Amount</dt><dd>{% if item.vial_size_mg %}{{ '%g' % item.vial_size_mg }} {{ item.vial_size_unit.value }}{% else %}—{% endif %}</dd>
+    <dt>Amount</dt><dd>{% if item.vial_size_mg %}{{ '%g' % item.vial_size_mg }} {{ item.vial_size_unit.value }}{% if item.medium and item.medium.value == 'Liquid' and item.volume_ml %} in {{ '%g' % item.volume_ml }} mL ({{ '%g' % ((item.vial_size_mg / item.volume_ml) | round(2)) }} {{ item.vial_size_unit.value }}/mL){% endif %}{% else %}—{% endif %}</dd>
     {% endif %}
     <dt>Storage</dt><dd>{{ item.storage.label if item.storage else '—' }}</dd>
     {% if item.category.value == 'Supply' %}
@@ -29,6 +29,9 @@
     {% endif %}
     <dt>Notes</dt><dd>{{ item.notes or '—' }}</dd>
   </dl>
+  {% for b in big_doses or [] %}
+  <div class="alert" role="alert">A {{ b.dose }} dose comes to {{ b.units }} units ({{ b.ml }} mL) at {{ '%g' % b.per_ml }} {{ b.per_ml_unit }}/mL, more than one full syringe. Amount is the drug in the whole bottle, strength × volume: a 10 mL bottle at 250 mg/mL holds 2,500 mg. If that is what you have, Edit this item and set Amount to the whole bottle's total.</div>
+  {% endfor %}
   {% if is_owner %}
   <button type="button" class="btn btn-ghost" data-action="edit-item">Edit</button>
   {% if item.category.value == 'Medicine' and item.medium.value != 'Lyophilized' %}
@@ -86,7 +89,7 @@
       </label>
 
       <div {{ icls('vial_size_mg') }} data-field="vial_size_mg">
-        <span data-label-for="vial_size_mg">Amount</span>
+        <span data-label-for="vial_size_mg">{{ (medium_rules.get(ef.medium) or {}).get("labels", {}).get("vial_size_mg", "Amount") }}</span>
         <div class="inline-inputs">
           <input name="vial_size_mg" type="number" min="0" step="any" inputmode="decimal" value="{{ ef.vial_size_mg }}">
           <select name="vial_size_unit">
@@ -111,7 +114,7 @@
       </label>
 
       <label {{ icls('units_per_package') }} data-field="units_per_package">
-        <span data-label-for="units_per_package">Units per package</span>
+        <span data-label-for="units_per_package">{{ (medium_rules.get(ef.medium) or {}).get("labels", {}).get("units_per_package", "Units per package") }}</span>
         <input name="units_per_package" type="number" min="1" step="1" inputmode="numeric" value="{{ ef.units_per_package }}">
         {{ ierr('units_per_package') }}
       </label>
