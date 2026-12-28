@@ -15,7 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PAGES = ["/", "/dashboard", "/today", "/protocols", "/calendar", "/measurements", "/workouts", "/inventory", "/vendors",
+PAGES = ["/", "/dashboard", "/today", "/protocols", "/calendar", "/body", "/food", "/journal", "/labs", "/workouts", "/inventory", "/vendors",
          "/library", "/calculator", "/links", "/settings", "/learn", "/about"]
 # What every response (pages, static files, errors) must carry, and the value each must contain.
 REQUIRED = {
