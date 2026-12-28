@@ -25,7 +25,7 @@ def progress(client, **params):
 
 def test_with_no_history_the_page_explains_how_to_start(client, db):
     page = progress(client)
-    assert "Log a workout" in page and "<svg" not in page
+    assert "Log a workout" in page and "<svg" not in page.split("</header>", 1)[1]      # no chart (the menu icons sit in the header)
 
 
 def test_the_picker_lists_exercises_most_recent_first_and_defaults_to_the_latest(client, db, me):

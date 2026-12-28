@@ -1537,7 +1537,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .label-4x2 .vial-label { width: 4in; height: 2in; font-size: 12pt; }
 .label-4x2 .vial-label .vl-name { font-size: 16pt; }
 @media print {
-  .topbar, footer, .no-print, .skip-link { display: none !important; }
+  .topbar, .nav, .subnav, footer, .no-print, .skip-link { display: none !important; }
   body, .page { background: #fff !important; margin: 0; padding: 0; max-width: none; }
   .vial-label { border: none; }
 }
@@ -1920,3 +1920,23 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 
 /* Today: the open vial holds less than this dose */
 .vial-short { color: var(--warn, #b45309); margin-top: 4px; }
+
+/* ---------- the five-group bar and the tab strip of the current group ---------- */
+.nav a { display: inline-flex; align-items: center; gap: 6px; }
+.nav svg { display: none; }
+.subnav { display: flex; gap: 4px; overflow-x: auto; padding: 6px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.subnav a { padding: 8px 14px; border-radius: 8px; text-decoration: none; white-space: nowrap; color: var(--text); }
+.subnav a:hover { background: var(--bg); }
+.subnav a.active { background: var(--accent-soft); font-weight: 600; }
+@media (max-width: 720px) {
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; overflow: visible;
+    padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--border); }
+  .nav a { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; border-radius: 0; font-size: 0.7rem; }
+  .nav a.active { background: var(--accent-soft); }
+  .nav svg { display: block; }
+  .subnav { padding: 6px 12px; }
+  .subnav a { min-height: 44px; display: inline-flex; align-items: center; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .btn-add { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .btn-add.btn-add-secondary { bottom: calc(132px + env(safe-area-inset-bottom)); }
+}

@@ -118,8 +118,9 @@ def test_the_syringe_teaching_aid_and_the_scorecard_are_on_the_page(client):
     assert text.count("data-learn-check") >= 10
 
 
-def test_the_account_menu_links_to_learn(client):
-    assert 'href="/learn"' in client.get("/dashboard").text
+def test_learn_is_a_tab_of_the_more_group(client):
+    strip = client.get("/learn").text.split('aria-label="Section"')[1].split("</nav>")[0]
+    assert 'href="/learn"' in strip and 'aria-current="page"' in strip
 
 
 def test_nothing_names_a_vendor_and_no_dose_advice_slips_in(client):

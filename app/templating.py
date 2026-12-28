@@ -63,6 +63,19 @@ templates.env.globals["peptide_cautions"] = peptide_cautions
 
 
 @pass_context
+def nav_view(ctx):
+    """Where this page sits in the five-group menu: the current group, tab and the group's tabs (see app/nav.py).
+    Pages that offer a conditional tab (Apple Health) say so with request.state.nav_flags."""
+    from app.nav import build
+    request = ctx["request"]
+    flags = frozenset(getattr(request.state, "nav_flags", None) or ())
+    return build(request.url.path, request.query_params.get("tab"), flags)
+
+
+templates.env.globals["nav_view"] = nav_view
+
+
+@pass_context
 def health_choices(ctx):
     """The Apple Health choices popup's data for the signed-in person (None when no Apple data has arrived), read once per request."""
     request = ctx.get("request")

@@ -1,0 +1,8 @@
+{% set nv = nav_view() %}
+{% if nv.group is not none and nv.items | length > 1 %}
+<nav class="subnav" aria-label="Section">
+  {% for i in nv.items %}
+  <a href="{{ i.href }}" class="{{ 'active' if nv.item is not none and nv.item.key == i.key }}"{% if nv.item is not none and nv.item.key == i.key %} aria-current="page"{% endif %}>{{ i.label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
