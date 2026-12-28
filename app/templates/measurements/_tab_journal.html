@@ -1,0 +1,375 @@
+<section aria-labelledby="journal-heading">
+  <h2 id="journal-heading" class="section-title">Journal</h2>
+  <div class="btn-row">
+    <button type="button" class="btn btn-primary" data-action="open-journal">New Entry</button>
+    <button type="button" class="btn" data-action="open-journal-photo" data-date="{{ today_iso }}">Add a photo</button>
+    <a class="btn" href="/journal/compare">Compare</a>
+    <button type="button" class="btn" data-action="open-workout-log">Log Workout</button>
+    <button type="button" class="btn" data-quick-open>Quick activity</button>
+    <a class="btn" href="/workouts/free/log">Log a workout that is not in a plan</a>
+    <a class="btn" href="/measurements?tab=measurements&add_photo=1#body-photos">Add body photo</a>
+  </div>
+  {% if journal_custom_effects %}
+  <details class="journal-effects-list">
+    <summary class="small">My side-effect list ({{ journal_custom_effects | length }})</summary>
+    <ul class="plain-list">
+      {% for c in journal_custom_effects %}
+      <li>{{ c.name }}
+        <form method="post" action="/journal/custom-effects/{{ c.id }}/delete" class="inline" data-confirm="Remove {{ c.name }} from your list? Days that recorded it keep it.">
+          <button type="submit" class="btn btn-ghost btn-danger" aria-label="Remove {{ c.name }} from my list">Remove</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  <form method="get" action="/measurements" class="inline journal-day-picker">
+    <input type="hidden" name="tab" value="journal">
+    <label class="small muted" for="journal-edit-date">Add or edit an entry for another day</label>
+    <input type="date" id="journal-edit-date" name="edit" min="2000-01-01" max="{{ today_iso }}" required>
+    <button type="submit" class="btn btn-ghost">Open</button>
+  </form>
+</section>
+
+<dialog id="journal-photo-dialog" class="dialog"{{ ' data-open-on-load' if journal_photo_error }}>
+  <form method="post" action="/journal/photos" enctype="multipart/form-data" class="settings-form">
+    <header class="dialog-head">
+      <h2>Add A Photo <span class="muted" data-photo-day></span></h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close-journal-photo" aria-label="Close">&times;</button>
+    </header>
+    <p class="muted small">A picture to keep with a day: something that caught your attention, a motivating photo, a scale report. Private to you; location and camera data are removed.</p>
+    {% if journal_photo_error %}<div class="alert" role="alert">Nothing was uploaded. {{ journal_photo_error }} Choose the photo again.</div>{% endif %}
+    <label class="field"><span>Day</span><input type="date" name="entry_date" id="journal-photo-date" value="{{ (journal_photo_posted or {}).get('entry_date') or today_iso }}" max="{{ today_iso }}"></label>
+    <label class="field"><span>Photos</span><input type="file" name="file" accept="image/*,.heic,.heif" multiple required></label>
+    <label class="field"><span>Caption (optional)</span><input name="caption" maxlength="200" value="{{ (journal_photo_posted or {}).get('caption', '') }}"></label>
+    <p class="alert" role="alert" data-photo-upload-error hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" class="btn" data-action="close-journal-photo">Cancel</button>
+      <button type="submit" class="btn btn-primary">Upload</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="journal-dialog" class="dialog"{{ ' open' if errors or journal_open }}>
+  <form method="post" action="/journal/entries" class="settings-form" novalidate>
+    <input type="hidden" name="entry_date" value="{{ journal_form_date.isoformat() }}">
+    <header class="dialog-head">
+      <h2>{% if journal_form_is_today %}Today's Entry{% else %}Entry For {{ journal_form_date | shortdate }}{% endif %}</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close" aria-label="Close">×</button>
+    </header>
+
+    <p class="muted small scale-hint">Rate each from 1 to 5: <strong>1 = bad</strong>, 3 = okay, <strong>5 = great</strong>. Leave one blank if you don't want to rate it.</p>
+    <div class="grid">
+      <label class="field {{ 'has-error' if errors.mood }}">
+        <span>Mood (1 bad &ndash; 5 great)</span>
+        <input name="mood" type="number" min="1" max="5" step="1" inputmode="numeric" value="{{ today_entry.mood if today_entry and today_entry.mood is not none else '' }}">
+        {{ err('mood') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.energy }}">
+        <span>Energy (1 low &ndash; 5 high)</span>
+        <input name="energy" type="number" min="1" max="5" step="1" inputmode="numeric" value="{{ today_entry.energy if today_entry and today_entry.energy is not none else '' }}">
+        {{ err('energy') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.sleep_quality }}">
+        <span>Sleep quality (1 poor &ndash; 5 great)</span>
+        <input name="sleep_quality" type="number" min="1" max="5" step="1" inputmode="numeric" value="{{ today_entry.sleep_quality if today_entry and today_entry.sleep_quality is not none else '' }}">
+        {{ err('sleep_quality') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.appetite }}">
+        <span>Appetite (1 none &ndash; 5 very hungry)</span>
+        <input name="appetite" type="number" min="1" max="5" step="1" inputmode="numeric" value="{{ today_entry.appetite if today_entry and today_entry.appetite is not none else '' }}">
+        {{ err('appetite') }}
+      </label>
+    </div>
+
+    <fieldset class="form-section">
+      <legend>Side Effects</legend>
+      {{ err('side_effects') }}{{ err('areas') }}
+      {% for effect, keys in (today_entry.effect_areas if today_entry else {}).items() %}{% for key in keys %}<input type="hidden" name="areas" value="{{ key }}@{{ effect }}">{% endfor %}{% endfor %}
+      <div class="chips">
+        {% for se in journal_side_effects %}
+        <span class="effect-chip">
+          <label class="chip-checkbox">
+            <input type="checkbox" name="side_effects" value="{{ se.value }}"{{ ' checked' if today_entry and se.value in today_entry.side_effects }}> {{ se.value }}
+          </label>
+          <button type="button" class="btn btn-ghost btn-small" data-action="mark-effect-body" data-effect="{{ se.value }}" hidden>Mark on Body</button>
+        </span>
+        {% endfor %}
+      </div>
+      {% if journal_custom_effects %}
+      <div class="chips" aria-label="Your own side effects">
+        {% for c in journal_custom_effects %}
+        <span class="effect-chip">
+          <label class="chip-checkbox">
+            <input type="checkbox" name="custom_effects" value="{{ c.name }}"{{ ' checked' if today_entry and c.name in today_entry.custom_effects }}> {{ c.name }}
+          </label>
+          <button type="button" class="btn btn-ghost btn-small" data-action="mark-effect-body" data-effect="{{ c.name }}" hidden>Mark on Body</button>
+        </span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <label class="field {{ 'has-error' if errors.new_custom_effect or errors.custom_effects }}">
+        <span>Add your own</span>
+        <input name="new_custom_effect" maxlength="40" placeholder="A side effect not listed: it is kept in your list" autocomplete="off">
+        {{ err('new_custom_effect') }}{{ err('custom_effects') }}
+      </label>
+      <label class="field">
+        <span>Other</span>
+        <input name="side_effects_other" maxlength="500" placeholder="Anything not listed above" value="{{ today_entry.side_effects_other or '' if today_entry else '' }}">
+      </label>
+    </fieldset>
+
+    <label class="field">
+      <span>Notes</span>
+      <textarea name="notes" rows="4" data-autogrow placeholder="How was today?">{{ today_entry.notes or '' if today_entry else '' }}</textarea>
+    </label>
+    {% if today_entry and today_entry.quick_notes %}
+    <div class="quick-notes-readonly">
+      <p class="muted">Today's quick notes so far:</p>
+      <ul class="quick-notes">
+        {% for qn in today_entry.quick_notes %}
+        <li><span class="muted">{{ qn.time_display }}</span> {{ qn.text }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <fieldset class="form-section">
+      <legend>Today's Doses</legend>
+      {% if not today_doses %}
+      <p class="muted">No doses logged today.</p>
+      {% else %}
+      <ul class="dose-list">
+        {% for d in today_doses %}
+        <li>{{ d.peptide_name }} — {{ d.dose_value }} {{ d.dose_unit.value if d.dose_unit else '' }}
+          <span class="tag status-{{ d.status.value }}">{{ d.status.label }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </fieldset>
+
+    <footer class="dialog-foot">
+      <button type="button" class="btn" data-action="close">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save entry</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="effect-body-dialog" class="dialog">
+  <header class="dialog-head">
+    <h2>Mark On The Body: <span data-effect-name></span></h2>
+    <button type="button" class="btn btn-ghost btn-icon" data-action="body-cancel" aria-label="Close">&times;</button>
+  </header>
+  <p class="muted small">Tap each place you feel it, front or back. Tap again to clear one. You can pick several.</p>
+  {{ body_map(body_areas, body_shape, 'edit', interactive=true) }}
+  <footer class="dialog-foot">
+    <button type="button" class="btn btn-ghost" data-action="body-clear">Clear</button>
+    <button type="button" class="btn" data-action="body-cancel">Cancel</button>
+    <button type="button" class="btn btn-primary" data-action="body-done">Done</button>
+  </footer>
+</dialog>
+
+<dialog id="effect-view-dialog" class="dialog dialog-wide">
+  <header class="dialog-head">
+    <h2><span data-effect-name></span> On The Body</h2>
+    <button type="button" class="btn btn-ghost btn-icon" data-action="body-view-close" aria-label="Close">&times;</button>
+  </header>
+  {{ body_map(body_areas, body_shape, 'view') }}
+  <footer class="dialog-foot"><button type="button" class="btn" data-action="body-view-close">Close</button></footer>
+</dialog>
+
+<dialog id="workout-log-dialog" class="dialog">
+  <form method="get" action="/workouts/log" class="settings-form">
+    <header class="dialog-head">
+      <h2>Log A Workout</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close-workout-log" aria-label="Close">&times;</button>
+    </header>
+    {% if workout_day_options %}
+    <label class="field"><span>Workout day</span>
+      <select name="plan_day_id">
+        {% for o in workout_day_options %}<option value="{{ o.id }}">{{ o.plan_name }} &middot; {{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field"><span>Date</span><input type="date" name="log_date" value="{{ today_iso }}" max="{{ today_iso }}"></label>
+    <p class="muted small">Next you enter each exercise's weight, sets and reps; the calories are estimated for you.</p>
+    <footer class="dialog-foot">
+      <button type="button" class="btn" data-action="close-workout-log">Cancel</button>
+      <button type="submit" class="btn btn-primary">Continue</button>
+    </footer>
+    {% else %}
+    <p>You have no active workout plan. <a href="/workouts/new">Create one</a>, import a PDF, or make a plan active on the <a href="/workouts">Workouts</a> page.</p>
+    {% endif %}
+  </form>
+</dialog>
+
+{% if journal_trend %}
+<section aria-labelledby="journal-trends-heading">
+  <h2 id="journal-trends-heading" class="section-title">Trends</h2>
+  {{ rating_chart(journal_trend) }}
+</section>
+{% endif %}
+
+{% if area_effects %}
+<section aria-labelledby="journal-areas-heading">
+  <h2 id="journal-areas-heading" class="section-title">Where Side Effects Show Up</h2>
+  <form method="get" action="/measurements" class="journal-area-filter">
+    <input type="hidden" name="tab" value="journal">
+    <label class="field"><span>Side effect</span>
+      <select name="fx">
+        <option value="">All side effects</option>
+        {% for name in area_effects %}<option value="{{ name }}"{{ ' selected' if name == area_effect }}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field"><span>Range</span>
+      <select name="fx_days">
+        <option value="30"{{ ' selected' if area_range == '30' }}>30 days</option>
+        <option value="90"{{ ' selected' if area_range == '90' }}>90 days</option>
+        <option value="all"{{ ' selected' if area_range == 'all' }}>All entries</option>
+      </select>
+    </label>
+    <button type="submit" class="btn btn-ghost">Show</button>
+  </form>
+  {% if area_counts %}
+  <p class="muted small">Darker means marked on more days.</p>
+  {{ body_map(body_areas, body_shape, 'over', counts=area_counts) }}
+  <ul class="plain-list area-count-list">
+    {% for a in body_areas if area_counts.get(a.key) | default(0, true) %}<li>{{ a.label }}: {{ area_counts[a.key] }} day{{ '' if area_counts[a.key] == 1 else 's' }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing marked in that range.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section aria-labelledby="journal-entries-heading">
+  <h2 id="journal-entries-heading" class="section-title">Entries</h2>
+  {% if not journal_entries %}
+  <div class="empty">
+    <p><strong>No journal entries yet.</strong></p>
+    <p class="muted">Log a New Entry above to start tracking your mood, energy, sleep, and side effects.</p>
+  </div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="inv-table journal-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th class="col-rate">Mood</th>
+          <th class="col-rate">Energy</th>
+          <th class="col-rate">Sleep</th>
+          <th class="col-rate">Appetite</th>
+          <th>Side effects</th>
+          <th>Notes</th>
+          <th>That day's doses</th>
+          <th>Day totals</th>
+          {% if journal_any_shared %}<th>Shared by</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in journal_entries %}
+        <tr>
+          <td data-label="Date">{{ e.date | shortdate }}{% if not e.owner_name %} <a class="btn btn-small" href="/measurements?tab=journal&edit={{ e.date.isoformat() }}">Edit</a>
+            {% if e.has_entry %}<form method="post" action="/journal/entries/{{ e.date.isoformat() }}/delete" class="inline" data-confirm="Delete the {{ e.date | shortdate }} journal entry, its side effects and notes? This cannot be undone."><button type="submit" class="btn btn-ghost btn-danger small" aria-label="Delete the {{ e.date | shortdate }} entry">Delete</button></form>{% endif %}{% endif %}</td>
+          <td data-label="Mood" class="col-rate">{% if e.mood is not none %}<span class="num-icon n{{ e.mood }}" role="img" aria-label="Mood {{ e.mood }} of 5">{{ e.mood }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Energy" class="col-rate">{% if e.energy is not none %}<span class="num-icon n{{ e.energy }}" role="img" aria-label="Energy {{ e.energy }} of 5">{{ e.energy }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Sleep" class="col-rate">{% if e.sleep_quality is not none %}<span class="num-icon n{{ e.sleep_quality }}" role="img" aria-label="Sleep {{ e.sleep_quality }} of 5">{{ e.sleep_quality }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Appetite" class="col-rate">{% if e.appetite is not none %}<span class="num-icon n{{ 6 - e.appetite }}" role="img" aria-label="Appetite {{ e.appetite }} of 5">{{ e.appetite }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Side effects">
+            {%- if e.side_effects or e.custom_effects or e.side_effects_other -%}
+              {%- for name in e.side_effects + e.custom_effects -%}
+                {{ name }}{% set keys = e.effect_areas.get(name) %}{% if keys %} ({{ keys | areas_text }}) <button type="button" class="btn btn-ghost btn-small" data-action="view-effect-body" data-effect="{{ name }}" data-areas="{{ keys | join(' ') }}">View on Body</button>{% endif %}{% if not loop.last or e.side_effects_other %}, {% endif %}
+              {%- endfor -%}
+              {{ e.side_effects_other or '' }}
+            {%- else -%}
+              —
+            {%- endif -%}
+          </td>
+          <td data-label="Notes">
+            {{ e.notes or '—' }}
+            {% if e.quick_notes %}
+            <ul class="quick-notes">
+              {% for qn in e.quick_notes %}
+              <li><span class="muted">{{ qn.time_display }}</span> {{ qn.text }}
+                {% if not e.owner_name and qn.id %}<details class="quick-note-edit"><summary class="small">Edit</summary>
+                  <form method="post" action="/journal/quick-notes/{{ qn.id }}/edit" class="inline"><input name="text" value="{{ qn.text }}" required maxlength="2000"> <button type="submit" class="btn btn-small">Save</button></form>
+                  <form method="post" action="/journal/quick-notes/{{ qn.id }}/delete" class="inline" data-confirm="Delete this note? This cannot be undone."><button type="submit" class="btn btn-ghost btn-danger small">Delete</button></form></details>{% endif %}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if not e.owner_name %}
+            {% if e.photos %}
+            <ul class="journal-photos">
+              {% for ph in e.photos %}
+              <li>
+                <a href="/journal/photos/{{ ph.id }}" target="_blank" rel="noopener"><img src="/journal/photos/{{ ph.id }}/thumb" alt="{{ ph.caption or 'Photo from ' ~ (e.date | shortdate) }}" loading="lazy" width="96" height="96"></a>
+                {% if ph.caption %}<span class="small muted">{{ ph.caption }}</span>{% endif %}
+                <form method="post" action="/journal/photos/{{ ph.id }}/delete" class="inline" data-confirm="Delete this photo from the {{ e.date | shortdate }} entry? This cannot be undone."><button type="submit" class="btn btn-ghost btn-danger small" aria-label="Delete this photo">Delete</button></form>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            <button type="button" class="btn btn-small" data-action="open-journal-photo" data-date="{{ e.date.isoformat() }}">Add photo</button>
+            {% endif %}
+          </td>
+          <td data-label="That day's doses">
+            {%- if not e.doses and not e.due -%}
+              —
+            {%- endif -%}
+            {% if e.doses %}
+            <ul class="dose-list">
+              {% for d in e.doses %}
+              <li>{{ d.peptide_name }} — {{ d.dose_value }} {{ d.dose_unit.value if d.dose_unit else '' }}
+                <span class="tag status-{{ d.status.value }}">{{ d.status.label }}</span>
+                {% if not e.owner_name and d.id %}<form method="post" action="/today/undo" class="inline" data-confirm="Remove this {{ d.status.label | lower }} entry for {{ d.peptide_name }} on {{ e.date | shortdate }}? Its vial volume is given back, and you can log it again.">
+                  <input type="hidden" name="dose_log_id" value="{{ d.id }}"><input type="hidden" name="next" value="/measurements?tab=journal">
+                  <button type="submit" class="btn btn-ghost btn-small">Undo</button></form>{% endif %}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if e.due and not e.owner_name %}
+            <ul class="dose-list dose-due">
+              {% for x in e.due %}
+              <li>{{ x.peptide }} — {{ '%g' | format(x.dose) if x.dose else '' }} {{ x.unit }} <span class="tag status-missed">Not logged</span>
+                <form method="post" action="/today/log" class="inline"><input type="hidden" name="protocol_id" value="{{ x.protocol_id }}"><input type="hidden" name="protocol_item_id" value="{{ x.protocol_item_id }}"><input type="hidden" name="scheduled_date" value="{{ e.date.isoformat() }}"><input type="hidden" name="next" value="/measurements?tab=journal"><button type="submit" class="btn btn-small">Taken</button></form>
+                <form method="post" action="/today/skip" class="inline"><input type="hidden" name="protocol_id" value="{{ x.protocol_id }}"><input type="hidden" name="protocol_item_id" value="{{ x.protocol_item_id }}"><input type="hidden" name="scheduled_date" value="{{ e.date.isoformat() }}"><input type="hidden" name="next" value="/measurements?tab=journal"><label class="labs-skip"><input type="checkbox" name="labs_skip" value="1"> Intentional Skip for Labs</label> <button type="submit" class="btn btn-ghost btn-small">Skip</button></form></li>
+              {% endfor %}
+            </ul>
+            {% if e.due | length > 1 %}<form method="post" action="/journal/doses/mark-all" class="inline"><input type="hidden" name="date" value="{{ e.date.isoformat() }}"><input type="hidden" name="next" value="/measurements?tab=journal"><button type="submit" class="btn btn-small btn-primary">Mark all taken</button></form>{% endif %}
+            {% endif %}
+            {% if e.workouts %}
+            <ul class="dose-list">
+              {% for w in e.workouts %}
+              <li>{{ w.label }} — {{ w.completed_count }}/{{ w.total_count }} exercises completed{% if w.net_kcal %}, about {{ w.net_kcal }} kcal (net, estimated){% endif %}
+                {% if not e.owner_name %}<a class="btn btn-small" href="{{ w.edit_url }}">Edit</a> <form method="post" action="/workouts/log/{{ w.id }}/delete" class="inline" data-confirm="Delete this logged workout ({{ w.label }}, {{ e.date | shortdate }})? This cannot be undone."><button type="submit" class="btn btn-ghost btn-danger small" aria-label="Delete the {{ w.label }} workout from {{ e.date | shortdate }}">Delete</button></form>{% endif %}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </td>
+          <td data-label="Day totals" class="col-totals">
+            {%- set t = e.day_totals -%}
+            {%- if t -%}
+            <ul class="day-totals">
+              {% if t.water_oz %}<li><svg class="e-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span><b>{{ '%g'|format(u.volume(t.water_oz)) }}</b>{% if t.water_goal_oz %} of {{ '%g'|format(u.volume(t.water_goal_oz)) }}{% endif %} {{ u.volume_label }} water</span></li>{% endif %}
+              {% if t.eaten_kcal %}<li><svg class="e-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2.5 1.5-3 5-3 8h3v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>{{ "{:,}".format(t.eaten_kcal) }}</b> kcal eaten</span></li>{% endif %}
+              {% if t.burn_kcal %}<li><svg class="e-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2.5 1-4 2.5-5.5C9 11 10 11.5 11 11c0-3-.5-5.5 1-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span><b>{{ "{:,}".format(t.burn_kcal) }}</b> kcal burned</span></li>{% endif %}
+              {% if t.cardio_min %}<li><svg class="e-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 14V10M9 3h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>{{ t.cardio_min }}</b> min cardio</span></li>{% endif %}
+              {% if t.lifted_lb %}<li><svg class="e-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>{{ "{:,}".format(u.weight(t.lifted_lb, 0)) }}</b> {{ u.load_label }} lifted</span></li>{% endif %}
+            </ul>
+            {% if t.deficit %}
+            <div class="deficit-pill{{ ' is-surplus' if t.deficit.surplus else '' }}" data-tap-tip tabindex="0" title="Your daily need plus workouts, minus food (TDEE + workout burn - eaten; about {{ u.weight(t.deficit.lb_per_week) }} {{ 'kg' if u.metric else 'lb' }} per week if every day were like this: an estimate). Every calorie figure here is an estimate.">
+              <svg class="e-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v14M6 12l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"{% if t.deficit.surplus %} transform="rotate(180 12 12)"{% endif %}/></svg>
+              <span>{{ 'Surplus' if t.deficit.surplus else 'Deficit' }} <b>{{ "{:,}".format(t.deficit.kcal | abs) }}</b> kcal</span>
+            </div>
+            {% elif t.deficit_note %}<p class="muted small day-note">{{ t.deficit_note }}</p>{% endif %}
+            {% if t.macro_ring %}{{ macro_ring(t.macro_ring, "Where the day's calories came from") }}{% endif %}
+            {%- else -%}—{%- endif -%}
+          </td>
+          {% if journal_any_shared %}<td data-label="Shared by">{{ e.owner_name or '—' }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+

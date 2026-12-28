@@ -1,0 +1,374 @@
+{% macro bp_chart(bp) %}
+{% if bp %}
+<div class="card">
+  <h3>Blood Pressure</h3>
+  <svg viewBox="0 0 {{ bp.width }} {{ bp.height }}" class="measurement-chart" role="img" aria-label="Blood Pressure over time">
+    {{ y_grid(bp.y_axis) }}
+    <polyline points="{{ bp.poly_a }}" fill="none" stroke="var(--accent)" stroke-width="2"></polyline>
+    {% for cx, cy in bp.points_a %}{% set d, v = bp.raw_a[loop.index0] %}<circle cx="{{ cx }}" cy="{{ cy }}" r="2.5" fill="var(--accent)" class="chart-point"
+      data-date="{{ d | shortdate }}" data-value="{{ v }} systolic"></circle>{% endfor %}
+    <polyline points="{{ bp.poly_b }}" fill="none" stroke="var(--info)" stroke-width="2" stroke-dasharray="4 3"></polyline>
+    {% for cx, cy in bp.points_b %}{% set d, v = bp.raw_b[loop.index0] %}<circle cx="{{ cx }}" cy="{{ cy }}" r="2.5" fill="var(--info)" class="chart-point"
+      data-date="{{ d | shortdate }}" data-value="{{ v }} diastolic"></circle>{% endfor %}
+  </svg>
+  <p class="muted">Systolic (solid) / Diastolic (dashed) · {{ bp.min_d | shortdate }} – {{ bp.max_d | shortdate }}</p>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% set bicep_l_pct = (silhouette_shape.points.biceps.l[0] / 400 * 100) | round(2) %}
+<div class="overview-row">
+  <h2 id="overview-heading" class="section-title overview-row-heading">Overview</h2>
+  <h2 id="silhouette-heading" class="section-title overview-row-heading" style="margin-left: {{ bicep_l_pct }}%;">Body Silhouette</h2>
+
+  {% if charts %}
+  <section class="overview-chart-section" aria-labelledby="overview-heading">
+    {% set overview_metrics = charts.series | selectattr('chart') | list %}
+    {% set overview_avgs = charts.bilateral_avg | selectattr('chart') | list %}
+    {% set overview_extra = (charts.extra or []) | selectattr('chart') | list %}
+    {% set overview_scale = (charts.scale or []) | selectattr('chart') | list %}
+    {% set has_metrics = overview_metrics or overview_avgs or charts.bp or charts.bmi or charts.bf or overview_extra or overview_scale %}
+    <div class="overview-controls-row">
+      <label class="field">
+        <span>Metric</span>
+        <select id="overview-metric-select">
+          {% for s in overview_metrics %}<option value="{{ s.key }}">{{ s.label }}</option>{% endfor %}
+          {% for s in overview_avgs %}<option value="{{ s.key }}">{{ s.label }}</option>{% endfor %}
+          {% if charts.bp %}<option value="bp">Blood Pressure</option>{% endif %}
+          {% if charts.bmi %}<option value="bmi">BMI</option>{% endif %}
+          {% if charts.bf %}<option value="bf">Body Fat %</option>{% endif %}
+          {% if overview_scale %}<optgroup label="From your scale">{% for s in overview_scale %}<option value="{{ s.key }}">{{ s.label }}</option>{% endfor %}</optgroup>{% endif %}
+          {% if overview_extra %}<optgroup label="Worked out from your entries">{% for s in overview_extra %}<option value="{{ s.key }}">{{ s.label }}</option>{% endfor %}</optgroup>{% endif %}
+          <option value="nutrition">Nutrition (protein, carbs, fat, fiber)</option>
+        </select>
+      </label>
+      {{ range_select('measurements', charts.range, 'overview') }}
+    </div>
+    {% if not has_metrics %}<div class="empty"><p class="muted">No measurements in this range yet.</p></div>{% endif %}
+    {% set shown = namespace(done=false) %}
+    <div id="overview-chart-slot">
+      {% for s in overview_metrics %}
+      <div class="overview-chart-panel" data-metric="{{ s.key }}"{{ '' if not shown.done else ' hidden' }}>{{ line_chart(s.chart, s.label, 'currentColor', s.key == 'weight_lbs', ribbon=weight_ribbon if s.key == 'weight_lbs' else none) }}</div>
+      {% set shown.done = true %}
+      {% endfor %}
+      {% for s in overview_avgs %}
+      <div class="overview-chart-panel" data-metric="{{ s.key }}"{{ '' if not shown.done else ' hidden' }}>{{ line_chart(s.chart, s.label) }}</div>
+      {% set shown.done = true %}
+      {% endfor %}
+      {% if charts.bp %}<div class="overview-chart-panel" data-metric="bp"{{ '' if not shown.done else ' hidden' }}>{{ bp_chart(charts.bp) }}</div>{% set shown.done = true %}{% endif %}
+      {% if charts.bmi %}<div class="overview-chart-panel" data-metric="bmi"{{ '' if not shown.done else ' hidden' }}>{{ line_chart(charts.bmi, 'BMI') }}</div>{% set shown.done = true %}{% endif %}
+      {% if charts.bf %}<div class="overview-chart-panel" data-metric="bf"{{ '' if not shown.done else ' hidden' }}>{{ line_chart(charts.bf, 'Body Fat %') }}</div>{% set shown.done = true %}{% endif %}
+      {% for s in overview_extra %}
+      <div class="overview-chart-panel" data-metric="{{ s.key }}"{{ '' if not shown.done else ' hidden' }}>{% if s.kind == 'dual' %}{{ dual_chart(s.chart, s.label, s.a_label, s.b_label) }}{% else %}{{ line_chart(s.chart, s.label) }}{% endif %}</div>
+      {% set shown.done = true %}
+      {% endfor %}
+      {% for s in overview_scale %}
+      <div class="overview-chart-panel" data-metric="{{ s.key }}"{{ '' if not shown.done else ' hidden' }}>{{ line_chart(s.chart, s.label) }}</div>
+      {% set shown.done = true %}
+      {% endfor %}
+      <div class="overview-chart-panel" data-metric="nutrition" data-range-ring{{ '' if not shown.done else ' hidden' }}>
+        <div class="card nutrition-range">
+          <h3>Nutrition Over {{ charts.range_labels[charts.range] }}</h3>
+          {% if nutrition_range %}
+          {{ macro_ring(nutrition_range.ring, 'Protein, carbs, fat and fiber eaten over ' ~ (charts.range_labels[charts.range] | lower), nutrition_range.days) }}
+          <p class="muted small">{{ nutrition_range.days_logged }} day{{ '' if nutrition_range.days_logged == 1 else 's' }} with food logged. "A day" is the average over those days.</p>
+          {% else %}
+          <p class="muted">No food logged in this range.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </section>
+  {% endif %}
+
+  <section class="overview-body-section" aria-labelledby="silhouette-heading">
+    <div class="silhouette-wrap">
+      <svg viewBox="0 0 400 440" class="body-silhouette" aria-label="Body measurement diagram">
+        <path d="{{ silhouette_shape.body_path }}" fill="none" stroke="currentColor" stroke-width="2"/>
+        {% for key, pt in (silhouette or {}).items() %}
+          {{ silhouette_point(key, pt, silhouette_shape) }}
+        {% endfor %}
+      </svg>
+      <div id="silhouette-tooltip" class="silhouette-tooltip" hidden role="status"></div>
+    </div>
+    <div class="entry-cta-row" style="margin-left: {{ bicep_l_pct }}%;">
+      <button type="button" class="btn btn-primary" data-action="open-measurement-dialog">+ Log A Measurement</button>
+    </div>
+  </section>
+</div>
+
+<section class="card scale-section" id="scale-section" aria-labelledby="scale-heading">
+  <h2 id="scale-heading" class="section-title">Body Composition From Your Scale</h2>
+  {% if scale_import %}{% set si = scale_import %}{% set parts = [] %}{% if si.imported or si.merged %}{% set _ = parts.append(si.source ~ ' Data Imported Successfully') %}{% endif %}{% if si.skipped %}{% set _ = parts.append(si.skipped ~ ' reading' ~ ('' if si.skipped == 1 else 's') ~ ' skipped: ' ~ si.source | lower ~ ' data was already imported within 12 hours of ' ~ ('it' if si.skipped == 1 else 'them')) %}{% endif %}{% if si.unread %}{% set _ = parts.append(si.unread ~ ' row' ~ ('' if si.unread == 1 else 's') ~ ' could not be read') %}{% endif %}<div class="alert alert-ok" role="status">{{ (parts | join(', ')) if parts else 'No readings found to import' }}.</div>{% endif %}
+  {% if deduped is defined and deduped is not none %}<div class="alert alert-ok" role="status">{% if deduped %}{{ deduped }} duplicate {{ 'entry' if deduped == 1 else 'entries' }} merged into the earlier entry within 12 hours of {{ 'it' if deduped == 1 else 'each' }}.{% else %}No duplicate entries found: nothing is within 12 hours of an earlier entry.{% endif %}</div>{% endif %}
+  {% if kept_original %}<div class="alert alert-ok" role="status">That was within 12 hours of your {{ kept_original.date | shortdate }} entry, so the original was kept{% if kept_original.filled %} and {{ kept_original.filled }} blank value{{ '' if kept_original.filled == 1 else 's' }} filled in from it{% else %}; nothing new was added to it{% endif %}. Use Edit on that entry to change a value.</div>{% endif %}
+  {% if errors.scale_import %}<div class="alert" role="alert">{{ errors.scale_import }}</div>{% endif %}
+  {% if errors.pacer_import %}<div class="alert" role="alert">{{ errors.pacer_import }}</div>{% endif %}
+  {% if scale_latest %}
+  <div id="scale-latest">
+    <p class="muted small">Your latest scale reading, {{ scale_latest.date | shortdate }}. Pick any of these in the Overview's Metric list to chart it.</p>
+    <dl class="scale-grid">
+      {% for r in scale_latest.rows %}
+      <div class="scale-cell"><dt>{{ r.label }}</dt><dd><strong>{{ r.value }}</strong> {{ r.unit }}{% if r.delta %} <span class="muted small">({{ '+' if r.delta > 0 }}{{ r.delta }})</span>{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+    <form method="post" action="/measurements/{{ scale_latest.id }}/delete" class="inline" data-confirm="Delete this scale reading from {{ scale_latest.date | shortdate }}? The whole entry is removed, weight included. This cannot be undone."><button type="submit" class="btn btn-ghost btn-danger small">Delete this reading</button></form>
+    {% if scale_latest.scale_fat is not none and scale_latest.tape_fat is not none %}
+    <p class="muted small">Body fat: {{ scale_latest.scale_fat }}% from the scale, {{ scale_latest.tape_fat }}% from your tape measurements (Navy method). Both are estimates and can differ by several points; watch each one's trend rather than comparing them.</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No scale readings yet. Import the CSV your scale's app exports (Renpho: the app's export-data option) and every weigh-in is added.</p>
+  {% endif %}
+  <details class="scale-import"{{ ' open' if errors.scale_import }}>
+    <summary class="btn btn-ghost">Import from a scale (Renpho CSV)</summary>
+    <form method="post" action="/measurements/import-scale" enctype="multipart/form-data" class="scale-import-form" data-scale-import>
+      <p class="muted small">Export your readings from the Renpho app as a CSV, save it on this device, then choose it here.</p>
+      <label class="field"><span>CSV file</span><input type="file" name="file" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel"></label>
+      <details class="scale-paste">
+        <summary class="small">Can&rsquo;t choose the file? Paste its text instead</summary>
+        <textarea name="text" rows="6" placeholder="No.,Date,Time,Weight(lb),&hellip;" aria-label="The CSV file's text"></textarea>
+      </details>
+      <p class="alert" role="alert" data-scale-import-msg hidden></p>
+      <button type="submit" class="btn btn-primary">Import</button>
+      <p class="muted small">Each weigh-in becomes a measurement on its date. A reading that is already in Amide is skipped, so importing the same file again is safe. Percentages and masses are the scale&rsquo;s own estimates, kept separate from anything Amide works out.</p>
+    </form>
+  </details>
+  <details class="scale-import"{{ ' open' if errors.pacer_import }}>
+    <summary class="btn btn-ghost">Import weights and blood pressure from Pacer</summary>
+    <form method="post" action="/measurements/import-pacer" enctype="multipart/form-data" class="scale-import-form" data-pacer-import>
+      <p class="muted small">Export your data from the Pacer app, then choose the zip it gives you, or its WeightLogs and HeartLogs files. Steps are not imported.</p>
+      <label class="field"><span>Pacer export (zip, or the CSV files)</span><input type="file" name="files" multiple accept=".zip,.csv,.txt,application/zip,text/csv,text/plain"></label>
+      <textarea name="text" hidden aria-hidden="true"></textarea>
+      <p class="alert" role="alert" data-pacer-import-msg hidden></p>
+      <button type="submit" class="btn btn-primary">Import</button>
+      <p class="muted small">A weigh-in and a blood pressure taken within 12 hours become one entry, an entry already in Amide keeps its own numbers, and importing the same files again is safe.</p>
+    </form>
+  </details>
+  <form method="post" action="/measurements/merge-duplicates" class="inline" data-confirm="Apply the 12-hour rule to every saved entry? An entry within 12 hours of an earlier one is folded into the earlier one: the earlier entry keeps its own numbers, only its blanks are filled in, and the later entry is removed. This cannot be undone.">
+    <button type="submit" class="btn btn-ghost">Merge Duplicate Entries</button>
+    <span class="muted small">Applies the 12-hour rule to entries saved before it existed.</span>
+  </form>
+</section>
+
+
+{% if charts %}
+<section aria-labelledby="charts-heading">
+  <h2 id="charts-heading" class="section-title">All Measurements</h2>
+  <div class="dashboard-placeholders">
+    {% for s in charts.series %}
+      {{ line_chart(s.chart, s.label, 'currentColor', s.key == 'weight_lbs') }}
+    {% endfor %}
+    {{ bp_chart(charts.bp) }}
+    {{ line_chart(charts.bmi, 'BMI') }}
+    {% if charts.bf %}
+      {{ line_chart(charts.bf, 'Body Fat %') }}
+    {% elif charts.bf_status == 'insufficient' %}
+    <div class="card">
+      <h3>Body Fat %</h3>
+      <p class="muted">Not enough data to calculate body fat % -- check that waist is greater than neck (and, for a female profile, that hips are logged too).</p>
+    </div>
+    {% endif %}
+    {% for s in charts.extra or [] %}{% if s.kind == 'dual' %}{{ dual_chart(s.chart, s.label, s.a_label, s.b_label) }}{% else %}{{ line_chart(s.chart, s.label) }}{% endif %}{% endfor %}
+
+    {% if not charts.series|selectattr('chart')|list and not charts.bp and not charts.bmi and not charts.bf and not charts.bf_status and not (charts.extra or [])|selectattr('chart')|list %}
+    <div class="empty"><p class="muted">No measurements in this range yet.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+
+{% macro note_icon(field) %}{% set n = form['note__' ~ field] %}<span class="note-icon" data-note-for="{{ field }}" data-tap-tip tabindex="0" role="button" aria-label="Show the note"{{ ' hidden' if not n }} title="{{ n or '' }}">ⓘ</span>{% endmacro %}
+
+{# The last logged value of a measurement, in grey: beside the box with a line to it (arms and legs, `edge` left or right), or just above or
+   below it (neck, waist, hips). `pos` is the box's place on the 320 by 440 outline. #}
+{% macro prior_tag(name, pos, edge) %}
+{% set p = prior_values.get(name) %}
+{% if p %}
+{% set x = (pos[0] / 320 * 100) | round(2) %}{% set y = (pos[1] / 440 * 100) | round(2) %}
+{% if edge == 'left' %}<span class="mini-prior-line" style="top: {{ y }}%; left: 10%; width: {{ x - 10 }}%;"></span>
+{% elif edge == 'right' %}<span class="mini-prior-line" style="top: {{ y }}%; left: {{ x }}%; width: {{ 90 - x }}%;"></span>{% endif %}
+<span class="mini-prior prior-{{ edge }}" data-prior-for="{{ name }}" style="top: {{ y }}%;{{ ' left: ' ~ x ~ '%;' if edge in ('above', 'below') else '' }}"
+  title="Last logged: {{ p.value | num }} on {{ p.date | shortdate }}">{{ p.value | num }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro mini_input(name, pos, placeholder, edge) %}
+{{ prior_tag(name, pos, edge) }}
+<label class="mini-field {{ 'has-error' if errors[name] }}" style="left: {{ (pos[0] / 320 * 100) | round(2) }}%; top: {{ (pos[1] / 440 * 100) | round(2) }}%;">
+  <span class="sr-only">{{ placeholder }}</span>
+  <input name="{{ name }}" type="number" step="0.1" min="0" inputmode="decimal" value="{{ form[name] or '' }}" placeholder="{{ placeholder }}">
+  {{ note_icon(name) }}
+</label>
+{% endmacro %}
+
+{% set entry_problem = errors and (errors | length) > (1 if errors.scale_import else 0) %}
+<dialog id="measurement-dialog" class="dialog dialog-wide"{{ ' data-open-on-load' if entry_problem or edit_id or new_entry }}>
+  <form method="post" action="{{ '/measurements/' ~ edit_id ~ '/edit' if edit_id else '/measurements' }}" class="settings-form" novalidate>
+    <header class="dialog-head">
+      <h2>{{ 'Edit Measurement' if edit_id else 'Log A Measurement' }}</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close" aria-label="Close">×</button>
+    </header>
+    {% if entry_problem %}
+    <p class="alert" role="alert">There was a problem with your submission. Please check the form and try again.</p>
+    {% endif %}
+
+    <div class="measurement-date-row">
+      <label class="field {{ 'has-error' if errors.measured_at }}">
+        <span>Date</span>
+        <input name="measured_at" type="date" value="{{ form.measured_at or today }}">
+        {{ err('measured_at') }}
+      </label>
+      <button type="button" class="btn small" data-action="open-note-dialog">Note</button>
+    </div>
+    {% for f, _ in note_fields %}<input type="hidden" name="note__{{ f }}" value="{{ form['note__' ~ f] or '' }}">
+    {% endfor %}
+
+    <div class="measurement-entry-top-grid">
+      <label class="field {{ 'has-error' if errors.weight_lbs }}">
+        <span>Weight ({{ u.weight_label }}) <span class="muted" title="Best to weigh within 1 hour of waking, at least once a week, no clothing.">ⓘ</span> {{ note_icon('weight_lbs') }}{% if prior_values.get('weight_lbs') %}<small class="prior-inline" data-prior-for="weight_lbs" title="Last logged on {{ prior_values['weight_lbs'].date | shortdate }}">{{ prior_values['weight_lbs'].value | num }}</small>{% endif %}</span>
+        <input name="weight_lbs" type="number" step="0.1" min="0" inputmode="decimal" value="{{ form.weight_lbs or '' }}">
+        {{ err('weight_lbs') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.heart_rate_bpm }}">
+        <span>Heart Rate (bpm) {{ note_icon('heart_rate_bpm') }}{% if prior_values.get('heart_rate_bpm') %}<small class="prior-inline" data-prior-for="heart_rate_bpm" title="Last logged on {{ prior_values['heart_rate_bpm'].date | shortdate }}">{{ prior_values['heart_rate_bpm'].value | num }}</small>{% endif %}</span>
+        <input name="heart_rate_bpm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.heart_rate_bpm or '' }}">
+        {{ err('heart_rate_bpm') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.systolic }}">
+        <span>Systolic {{ note_icon('systolic') }}{% if prior_values.get('systolic') %}<small class="prior-inline" data-prior-for="systolic" title="Last logged on {{ prior_values['systolic'].date | shortdate }}">{{ prior_values['systolic'].value | num }}</small>{% endif %}</span>
+        <input name="systolic" type="number" step="1" min="0" inputmode="numeric" value="{{ form.systolic or '' }}">
+        {{ err('systolic') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.diastolic }}">
+        <span>Diastolic {{ note_icon('diastolic') }}{% if prior_values.get('diastolic') %}<small class="prior-inline" data-prior-for="diastolic" title="Last logged on {{ prior_values['diastolic'].date | shortdate }}">{{ prior_values['diastolic'].value | num }}</small>{% endif %}</span>
+        <input name="diastolic" type="number" step="1" min="0" inputmode="numeric" value="{{ form.diastolic or '' }}">
+        {{ err('diastolic') }}
+      </label>
+    </div>
+
+    <div class="mini-silhouette-wrap">
+      <svg viewBox="0 0 320 440" class="body-silhouette" aria-hidden="true">
+        <path d="{{ silhouette_shape.body_path }}" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      {{ mini_input('neck_in', silhouette_shape.points.neck_in.l, 'Neck', 'above') }}
+      {{ mini_input('chest_in', silhouette_shape.points.chest_in.l, 'Chest', 'above') }}
+      {{ mini_input('waist_in', silhouette_shape.points.waist_in.l, 'Waist', 'above') }}
+      {{ mini_input('hips_in', silhouette_shape.points.hips_in.l, 'Hips', 'below') }}
+      {{ mini_input('biceps_l_in', silhouette_shape.points.biceps.l, 'Biceps L', 'left') }}
+      {{ mini_input('biceps_r_in', silhouette_shape.points.biceps.r, 'Biceps R', 'right') }}
+      {{ mini_input('forearm_l_in', silhouette_shape.points.forearm.l, 'Forearm L', 'left') }}
+      {{ mini_input('forearm_r_in', silhouette_shape.points.forearm.r, 'Forearm R', 'right') }}
+      {{ mini_input('quad_l_in', silhouette_shape.points.quad.l, 'Quad L', 'left') }}
+      {{ mini_input('quad_r_in', silhouette_shape.points.quad.r, 'Quad R', 'right') }}
+      {{ mini_input('calf_l_in', silhouette_shape.points.calf.l, 'Calf L', 'left') }}
+      {{ mini_input('calf_r_in', silhouette_shape.points.calf.r, 'Calf R', 'right') }}
+    </div>
+
+    <details class="scale-entry"{{ ' open' if scale_entry_open }}>
+      <summary>Numbers from a body-composition scale (optional)</summary>
+      <p class="muted small">Type what your scale or its app shows for this weigh-in. Leave out anything it did not report.</p>
+      <div class="scale-entry-grid">
+        {% for s in charts.scale %}
+        <label class="field {{ 'has-error' if errors[s.key] }}">
+          <span>{{ s.label | replace('Scale: ', '') }}</span>
+          <input name="{{ s.key }}" type="number" step="any" min="0" inputmode="decimal" value="{{ form[s.key] or '' }}">
+          {{ err(s.key) }}
+        </label>
+        {% endfor %}
+      </div>
+    </details>
+
+    <div class="dialog-submit-row">
+      <button type="submit" class="btn btn-primary">{{ 'Save Changes' if edit_id else 'Log A Measurement' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="note-dialog" class="dialog">
+  <form method="dialog" class="settings-form" id="note-form">
+    <header class="dialog-head">
+      <h2>Which Measurement</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close-note" aria-label="Close">×</button>
+    </header>
+    <label class="field">
+      <span class="sr-only">Measurement</span>
+      <select id="note-field">{% for f, label in note_fields %}<option value="{{ f }}">{{ label }}</option>{% endfor %}</select>
+    </label>
+    <label class="field">
+      <span class="sr-only">Note</span>
+      <textarea id="note-text" rows="3" maxlength="300" placeholder="A short note about this measurement"></textarea>
+    </label>
+    <div class="dialog-submit-row">
+      <button type="button" class="btn" data-action="close-note">Cancel</button>
+      <button type="button" class="btn btn-primary" data-action="save-note">Save Note</button>
+    </div>
+  </form>
+</dialog>
+
+<section aria-labelledby="entries-heading">
+  <h2 id="entries-heading" class="section-title">Recent Entries</h2>
+  {% if not entries %}
+  <div class="empty">
+    <p><strong>No measurements logged yet.</strong></p>
+    <p class="muted">Log a measurement above to start tracking your weight and body measurements.</p>
+  </div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Weight ({{ u.weight_label }})</th>
+          <th>Waist ({{ u.length_label }})</th>
+          <th>Scale</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in entries %}
+        <tr>
+          <td data-label="Date">{{ m.measured_at | shortdate }}{% if note_summary(m) %} <span class="note-icon" data-tap-tip tabindex="0" role="button" aria-label="Show the notes" title="{{ note_summary(m) }}">ⓘ</span>{% endif %}</td>
+          <td data-label="Weight ({{ u.weight_label }})">{{ m.weight_lbs if m.weight_lbs is not none else '—' }}</td>
+          <td data-label="Waist ({{ u.length_label }})">{{ m.waist_in if m.waist_in is not none else '—' }}</td>
+          <td data-label="Scale" class="small">{{ scale_summary(m) or '—' }}</td>
+          <td class="actions"><a class="btn btn-ghost small" href="/measurements?tab=measurements&edit_entry={{ m.id }}" aria-label="Edit the {{ m.measured_at | shortdate }} entry">Edit</a> <form method="post" action="/measurements/{{ m.id }}/delete" class="inline" data-confirm="Delete the {{ m.measured_at | shortdate }} entry? This cannot be undone. Your water goal and calorie targets are worked out from your latest weight, so deleting your only weigh-in removes them until you log a new one."><button type="submit" class="btn btn-ghost btn-danger small" aria-label="Delete the {{ m.measured_at | shortdate }} entry">Delete</button></form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+
+{% if shared_views %}
+<section aria-labelledby="shared-heading">
+  <h2 id="shared-heading" class="section-title">Shared With You</h2>
+  <div class="table-wrap">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Weight ({{ u.weight_label }})</th>
+          <th>Waist ({{ u.length_label }})</th>
+          <th>Shared by</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in shared_views %}
+        <tr>
+          <td data-label="Date">{{ v.m.measured_at | shortdate }}</td>
+          <td data-label="Weight ({{ u.weight_label }})">{{ v.m.weight_lbs if v.m.weight_lbs is not none else '—' }}</td>
+          <td data-label="Waist ({{ u.length_label }})">{{ v.m.waist_in if v.m.waist_in is not none else '—' }}</td>
+          <td data-label="Shared by">{{ v.owner_name }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% include "measurements/_body_photos.html" %}

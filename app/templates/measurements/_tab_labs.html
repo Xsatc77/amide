@@ -1,0 +1,221 @@
+<section aria-labelledby="labs-heading">
+  <h2 id="labs-heading" class="section-title">Labs</h2>
+  <button type="button" class="btn btn-primary" data-action="open-lab-panel">New Panel</button>
+  {% if own_panels_for_edit %}
+  <label class="field" style="display: inline-flex; flex-direction: row; align-items: center; gap: 8px;">
+    <span class="sr-only">Panel to edit</span>
+    <select id="lab-edit-select">
+      {% for p in own_panels_for_edit %}
+      <option value="{{ p.id }}">{{ p.drawn_at }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="button" class="btn" data-action="open-edit-panel">Edit</button>
+  {% endif %}
+  <button type="button" class="btn" data-action="open-lab-import">Import A Lab Report</button>
+  {% if lab_imported %}<div class="alert alert-ok" role="status">Imported {{ lab_imported }} results from the report. Check them against the PDF: Edit changes any line.</div>{% endif %}
+  {% if lab_peptides %}
+  <form class="range-controls lab-peptide-filter" method="get" action="/measurements">
+    <input type="hidden" name="tab" value="labs">
+    <input type="hidden" name="range" value="{{ lab_charts.range }}">
+    <label class="field">
+      <span>Peptide</span>
+      <select name="peptide" id="lab-peptide-select" aria-label="Show the labs a peptide recommends checking">
+        <option value="">All Labs</option>
+        {% for p in lab_peptides %}<option value="{{ p.id }}" {{ 'selected' if lab_peptide and lab_peptide.id == p.id }}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button type="submit" class="btn">Show</button></noscript>
+  </form>
+  <p class="muted small"><span class="lab-star" aria-hidden="true">&#9733;</span> marks a lab that a peptide in one of your active protocols recommends checking. Pick a peptide to show only its labs.</p>
+  {% endif %}
+</section>
+
+{% if errors and not errors.import %}
+<p class="alert" role="alert">There was a problem with your submission. Please check the form and try again.</p>
+{% endif %}
+
+<dialog id="marker-info-dialog" class="dialog">
+  <header class="dialog-head">
+    <h2 data-marker-info-title></h2>
+    <button type="button" class="btn btn-ghost btn-icon" data-action="close-marker-info" aria-label="Close">×</button>
+  </header>
+  <div class="marker-info">
+    <p data-marker-info-about></p>
+    <h3>Above The Range</h3>
+    <p data-marker-info-high></p>
+    <h3>Below The Range</h3>
+    <p data-marker-info-low></p>
+    <p class="muted small">General information, not a diagnosis. A value outside the range is a reason to ask your clinician, who knows your history, medicines and the lab's own range.</p>
+  </div>
+</dialog>
+<script type="application/json" id="marker-info-data">{{ (lab_marker_info or {}) | tojson }}</script>
+
+<dialog id="lab-import-dialog" class="dialog"{{ ' data-open-on-load' if errors and errors.import }}>
+  <form method="post" action="/labs/import" enctype="multipart/form-data" class="settings-form">
+    <header class="dialog-head">
+      <h2>Import A Lab Report</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close-lab-import" aria-label="Close">×</button>
+    </header>
+    {% if errors.import %}<div class="alert" role="alert">{{ errors.import }}</div>{% endif %}
+    <label class="field"><span>Which lab is the report from?</span>
+      <select name="lab" required>
+        {% for key, name in lab_report_labs %}<option value="{{ key }}">{{ name }}{{ '' if key in lab_report_checked else ' (best effort)' }}</option>{% endfor %}
+      </select></label>
+    <label class="field"><span>Report (PDF)</span><input type="file" name="report" accept=".pdf" required></label>
+    <label class="field"><span>Draw date (only needed if the report does not show it)</span><input type="date" name="drawn_at"></label>
+    <p class="muted small">Each result becomes a line on a new panel, with its unit and reference range, and the PDF is attached. LabCorp and Quest reports are read by a reader written for their layout. For every other lab Amide looks for lines shaped like a test name, a result, a unit and a range, so check each imported line against your report and use Edit to fix any. Reports must be the text version, not a scan or a photo.</p>
+    <footer class="dialog-foot">
+      <button type="button" class="btn" data-action="close-lab-import">Cancel</button>
+      <button type="submit" class="btn btn-primary">Import</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="lab-dialog" class="dialog dialog-wide"{{ ' data-open-on-load' if errors and not errors.import }}>
+  <form method="post" action="/labs/panels" enctype="multipart/form-data" class="settings-form" novalidate data-lab-form>
+    <header class="dialog-head">
+      <h2 data-lab-dialog-title>New Lab Panel</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-action="close" aria-label="Close">×</button>
+    </header>
+
+    <div class="grid">
+      <label class="field {{ 'has-error' if errors.drawn_at }}">
+        <span>Draw date</span>
+        <input name="drawn_at" type="date" value="{{ today }}" required>
+        {{ err('drawn_at') }}
+      </label>
+      <label class="field {{ 'has-error' if errors.report }}">
+        <span>Lab report (optional)</span>
+        <input name="report" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf">
+        {{ err('report') }}
+      </label>
+    </div>
+
+    <label class="field">
+      <span>Notes</span>
+      <textarea name="notes" rows="3" data-autogrow placeholder="Anything worth noting about this draw"></textarea>
+    </label>
+
+    <fieldset class="form-section">
+      <legend>Results</legend>
+      <p class="muted small">Every marker has a line. Fill in the ones you have: blank lines are ignored. A result can be a number, 0, a negative number, or less/greater than one (<5, >100). Use Add marker for anything not listed.</p>
+      {{ err('rows') }}
+      <div class="table-wrap">
+        <table class="lab-bulk-table">
+          <thead>
+            <tr><th>Marker</th><th>Value</th><th>Unit</th><th>Low</th><th>High</th><th></th></tr>
+          </thead>
+          <tbody data-lab-rows-container></tbody>
+        </table>
+      </div>
+      <button type="button" class="btn" data-action="add-lab-row">Add marker</button>
+    </fieldset>
+
+    <footer class="dialog-foot">
+      <button type="button" class="btn" data-action="close">Cancel</button>
+      <button type="submit" class="btn btn-primary" data-lab-dialog-submit>Save panel</button>
+    </footer>
+  </form>
+</dialog>
+
+<template id="lab-row-template">
+  <tr data-lab-row>
+    <td>
+      <select name="marker[]" data-lab-marker-select aria-label="Marker">
+        <option value=""></option>
+        {% for m in lab_markers %}
+        <option value="{{ m.name }}">{{ m.value }}</option>
+        {% endfor %}
+      </select>
+      <input name="marker_other[]" data-lab-marker-other hidden maxlength="80" placeholder="Other marker name" aria-label="Other marker name">
+    </td>
+    <td><input name="value[]" aria-label="Result" type="text" inputmode="decimal" pattern="[<>]?\s*-?[0-9]*\.?[0-9]*" placeholder="e.g. 4.2 or &lt;5" autocomplete="off"></td>
+    <td><input name="unit[]" maxlength="20" aria-label="Unit"></td>
+    <td><input name="range_low[]" type="number" step="any" aria-label="Reference range low"></td>
+    <td><input name="range_high[]" type="number" step="any" aria-label="Reference range high"></td>
+    <td><button type="button" class="btn btn-ghost btn-icon" data-action="remove-lab-row" aria-label="Remove line">×</button></td>
+  </tr>
+</template>
+
+<script type="application/json" id="lab-error-data">{{ (lab_posted or {}) | tojson }}</script>
+<script type="application/json" id="lab-panels-edit-data">{{ own_panels_for_edit | tojson }}</script>
+
+{% if lab_charts.series %}
+<section aria-labelledby="labs-charts-heading">
+  <details class="lab-charts" id="lab-charts">
+    <summary><h2 id="labs-charts-heading" class="section-title">Charts ({{ lab_charts.series | length }})</h2></summary>
+    {{ range_select('labs', lab_charts.range, 'labs') }}
+    <div class="dashboard-placeholders">
+      {% for c in lab_charts.series %}
+        {{ line_chart(c.chart, c.marker_label) }}
+      {% endfor %}
+    </div>
+  </details>
+</section>
+{% endif %}
+
+<section aria-labelledby="labs-panels-heading">
+  <h2 id="labs-panels-heading" class="section-title">Panels</h2>
+  {% if not panels %}
+  <div class="empty">
+    <p><strong>No lab panels yet.</strong></p>
+    <p class="muted">Log a New Panel above to start tracking your lab results.</p>
+  </div>
+  {% else %}
+  {% for panel in panels %}
+  <div class="card">
+    <h3>{{ panel.drawn_at | shortdate }}</h3>
+    {% if panel.owner_name %}<p class="muted">Shared by {{ panel.owner_name }}</p>{% endif %}
+    {% if panel.notes %}<p>{{ panel.notes }}</p>{% endif %}
+    {% if panel.report_filename %}
+    <p><a class="btn btn-small" href="/labs/panels/{{ panel.id }}/report" target="_blank" rel="noopener">View attached report</a></p>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th>Marker</th>
+            <th>Value</th>
+            <th>Unit</th>
+            <th>Range</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in panel.results %}
+          <tr class="{{ 'lab-out-of-range' if r.out_of_range }}">
+            <td data-label="Marker">{% if r.marker_label in lab_marker_info %}<button type="button" class="lab-marker-link" data-marker-info="{{ r.marker_label }}" title="{{ lab_marker_info[r.marker_label].short }}">{{ r.marker_label }}</button>{% else %}{{ r.marker_label }}{% endif %}{% if r.starred_by %} <span class="lab-star" title="Recommended for monitoring with {{ r.starred_by | join(', ') }}" aria-label="Recommended for monitoring with {{ r.starred_by | join(', ') }}">&#9733;</span>{% endif %}</td>
+            <td data-label="Value">{{ r.qualifier }}{{ r.value }}</td>
+            <td data-label="Unit">{{ r.unit or '—' }}</td>
+            <td data-label="Range">
+              {%- if r.range_low is not none and r.range_high is not none -%}
+                {{ r.range_low }}–{{ r.range_high }}
+              {%- else -%}
+                —
+              {%- endif -%}
+            </td>
+            <td data-label="Flag">
+              {% if r.out_of_range %}<span class="tag out-of-range">Out of range</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="form-section">
+      <p class="muted"><strong>Active protocols</strong></p>
+      {% if not panel.active_protocols %}
+      <p class="muted">No doses logged that day.</p>
+      {% else %}
+      <ul class="dose-list">
+        {% for d in panel.active_protocols %}
+        <li>{{ d.peptide_name }} — {{ d.dose_value }} {{ d.dose_unit.value if d.dose_unit else '' }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</section>

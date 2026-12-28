@@ -696,7 +696,10 @@ def _render(request: Request, session: Session, uid: int, *, tab: str = "measure
                        diet_presets=list(DietPreset), macro_goals=list(MacroGoal), me=me_user, usda_enabled=bool(usda.key_for(me_user)),
                        my_foods=session.scalars(select(Food).where(Food.owner_id == uid).order_by(Food.name)).all())
     from app.health import choices as health_choices, series as health_series
+    request.state.nav_tab = tab
     context["show_apple_tab"] = health_choices.has_data(session, uid) or health_choices.has_health_token(session, uid)       # two cheap queries; the tab is for people using Apple Health
+    if context["show_apple_tab"]:
+        request.state.nav_flags = {"apple"}      # the Track strip then offers the Apple Health tab
     if tab == "apple":
         context["apple"] = health_series.apple_tab_data(session, uid, range_key, clock.zone_name())      # the zone the gate resolved (a device's, on "automatic")
     if extra:
@@ -718,6 +721,19 @@ def _entry_form(row: BodyMeasurement, u) -> dict:
     return form
 
 
+_CLEAN_URLS = {"measurements": "/body", "food": "/food", "journal": "/journal", "labs": "/labs", "macros": "/food"}
+
+
+def _alias(path: str, tab: str):
+    """A page of its own for one tab of the old Weight & Measurements page, with the same behaviour and parameters."""
+    def page(request: Request, range_param: str | None = Query(None, alias="range"), as_of_param: str | None = Query(None, alias="as_of"),
+             edit_entry: int | None = None, new: int | None = None,
+             session: Session = Depends(get_session), uid: int = Depends(current_user_id)):
+        return list_measurements(request, tab, range_param, as_of_param, edit_entry, new, session, uid)
+    page.__name__ = f"page_{tab}"
+    router.add_api_route(path, page, methods=["GET"])
+
+
 @router.get("/measurements")
 def list_measurements(request: Request, tab: str = "measurements",
                       range_param: str | None = Query(None, alias="range"),
@@ -728,6 +744,8 @@ def list_measurements(request: Request, tab: str = "measurements",
         if row is None:
             raise HTTPException(404, "Measurement not found")
         return _render(request, session, uid, tab="measurements", form=_entry_form(row, units.for_user(request.state.user)), extra={"edit_id": row.id})
+    if request.url.path == "/measurements" and tab in _CLEAN_URLS and dict(request.query_params) in ({}, {"tab": tab}):          # a bare old link goes to the page's own address
+        return RedirectResponse(_CLEAN_URLS[tab], status_code=303)
     if new and tab == "measurements":       # "Weigh In" on Today: the form opens empty
         return _render(request, session, uid, tab="measurements", extra={"new_entry": True})
     if tab == "macros":                    # the old Macros tab is now the Food tab
@@ -735,6 +753,10 @@ def list_measurements(request: Request, tab: str = "measurements",
     if range_param is None and tab == "labs":          # labs are drawn a few times a year: show all of them unless a range is picked
         range_param = "lifetime"
     return _render(request, session, uid, tab=tab, range_param=range_param, as_of_param=as_of_param)
+
+
+for _path, _tab in (("/body", "measurements"), ("/food", "food"), ("/journal", "journal"), ("/labs", "labs")):
+    _alias(_path, _tab)
 
 
 @router.post("/measurements/{measurement_id}/delete")

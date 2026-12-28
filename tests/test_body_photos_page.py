@@ -98,7 +98,7 @@ def test_a_users_page_never_lists_another_users_photos(client, db, me):
         other_id = db.query(User).filter_by(username_key="photoother").one().id
         theirs = make_photo(db, other_id)
         assert f"/photos/{theirs.id}/" not in page(client)
-        assert f"/photos/{theirs.id}/" in other.get("/measurements?tab=measurements").text
+        assert f"/photos/{theirs.id}/" in other.get("/body").text
 
 
 def test_photos_appear_on_no_other_page(client, db, me):

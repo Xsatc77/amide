@@ -51,10 +51,10 @@ GROUPS: tuple[NavGroup, ...] = (
         _i("calculator", "Calculator", "/calculator"),
     )),
     NavGroup("track", "Track", '<path d="M3 17l5-6 4 4 4-8 5 7"/><path d="M3 21h18"/>', (
-        _i("body", "Body", "/measurements?tab=measurements", "/body"),
-        _i("food", "Food", "/measurements?tab=food", "/food"),
-        _i("journal", "Journal", "/measurements?tab=journal", "/journal"),
-        _i("labs", "Labs", "/measurements?tab=labs", "/labs"),
+        _i("body", "Body", "/body"),
+        _i("food", "Food", "/food"),
+        _i("journal", "Journal", "/journal"),
+        _i("labs", "Labs", "/labs"),
         _i("apple", "Apple Health", "/measurements?tab=apple", flag="apple"),
         _i("workouts", "Workouts", "/workouts", "/workouts", "/fitness-test"),
     )),
@@ -83,7 +83,7 @@ def _owns(path: str, prefix: str) -> bool:
 
 
 def _find(path: str, tab: str | None):
-    if path == "/measurements":
+    if path == "/measurements" or path.startswith("/measurements/"):
         return _BY_KEY[_MEASUREMENT_TABS.get(tab or "", "body")]
     best, best_len = None, -1
     for group in GROUPS:

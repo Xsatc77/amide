@@ -69,7 +69,8 @@ def nav_view(ctx):
     from app.nav import build
     request = ctx["request"]
     flags = frozenset(getattr(request.state, "nav_flags", None) or ())
-    return build(request.url.path, request.query_params.get("tab"), flags)
+    tab = getattr(request.state, "nav_tab", None) or request.query_params.get("tab")      # a page that re-renders after a POST names its own tab
+    return build(request.url.path, tab, flags)
 
 
 templates.env.globals["nav_view"] = nav_view

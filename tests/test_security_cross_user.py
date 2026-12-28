@@ -442,8 +442,8 @@ def _consent_surfaces(world: dict, me: int) -> list[tuple[str, str, str | None]]
         ("personal_data", "/protocols", f"Stack {TAG}"),
         ("personal_data", f"/protocols/{protocol}/print", None),
         ("personal_data", "/measurements?range=lifetime", "Shared With You"),
-        ("personal_data", "/measurements?tab=labs", "Tester"),
-        ("personal_data", "/measurements?tab=journal", f"journal {TAG}"),
+        ("personal_data", "/labs", "Tester"),
+        ("personal_data", "/journal", f"journal {TAG}"),
         ("personal_data", f"/labs/panels/{panel}/report", None),
     ]
 

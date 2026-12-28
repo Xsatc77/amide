@@ -55,9 +55,9 @@ def clean_profile(client, db, me):
 
 def test_the_food_tab_replaces_macros_and_the_old_address_still_works(client, db, me):
     r = client.get("/measurements?tab=macros", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/measurements?tab=food"
-    text = client.get("/measurements?tab=measurements").text
-    assert "tab=food" in text and ">Food<" in text and "tab=macros" not in text
+    assert r.status_code == 303 and r.headers["location"] == "/food"
+    text = client.get("/body").text
+    assert 'href="/food"' in text and ">Food<" in text and "tab=macros" not in text
 
 
 def test_without_a_profile_the_tab_says_what_is_missing_but_the_log_still_shows(client, db, me):
@@ -151,7 +151,7 @@ def test_other_peoples_entries_never_appear(client, db, me):
         other_id = db.query(User).filter_by(username_key="photoother").one().id
         entry(db, other_id, date.today(), name="Someone elses lunch")
         assert "Someone elses lunch" not in page(client)
-        assert "Someone elses lunch" in html.unescape(other.get("/measurements?tab=food").text)
+        assert "Someone elses lunch" in html.unescape(other.get("/food").text)
 
 
 def test_changing_the_diet_type_and_goal_saves_to_the_profile(client, db, me):
