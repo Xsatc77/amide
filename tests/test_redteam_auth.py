@@ -96,7 +96,7 @@ def test_a_session_waiting_for_its_2fa_code_reaches_no_page_or_api(client):
     thief = browser("203.0.113.56")
     accept(thief)
     assert login_page(thief, "rt1_pending").headers["location"] == "/login/2fa"
-    for path in ("/dashboard", "/settings", "/account/2fa", "/account/passkeys", "/protocols", "/inventory", "/backup"):
+    for path in ("/dashboard", "/settings", "/account/2fa", "/account/passkeys", "/protocols", "/inventory", "/backup", "/today", "/body", "/food", "/journal", "/labs", "/settings?section=admin"):
         r = thief.get(path)
         assert r.status_code == 303 and r.headers["location"] == "/login/2fa", path
     assert thief.get("/api/protocols").status_code == 401
