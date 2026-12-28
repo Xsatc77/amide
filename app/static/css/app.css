@@ -1943,7 +1943,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 
 /* ---------- Today: the four daily jobs ---------- */
 .quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; }
-.quick-actions .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.quick-actions .btn { min-height: 48px; padding: 4px; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 @media (max-width: 360px) { .quick-actions { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- Settings: the list of sections ---------- */
@@ -1952,3 +1952,16 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .settings-index-link:hover { background: var(--bg); }
 .settings-layout-index { grid-template-columns: minmax(0, 1fr); }
 .settings-nav a.active { background: var(--accent-soft); }
+
+/* ---------- phones: tap targets a thumb can hit, and the main button across the page ---------- */
+@media (max-width: 720px) {
+  .btn { min-height: 44px; }
+  .tab { min-height: 44px; }
+  .wk-tab { min-height: 44px; }
+  .field select { min-height: 44px; }
+  .field input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+  .page-head { flex-wrap: wrap; align-items: flex-start; }
+  .page-head > .btn-primary:not(.btn-add) { width: 100%; }
+  .import-protocol { position: static; flex-basis: 100%; }
+  .import-form { min-width: 0; width: 100%; box-sizing: border-box; }
+}
