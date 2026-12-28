@@ -1,10 +1,11 @@
 import html
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app import clock
 from app.db import SessionLocal
 from app.main import app
 from app.models import naive_utcnow as _accepted_now
@@ -172,8 +173,9 @@ def test_silhouette_averaged_point_has_a_matching_overview_chart_option(client, 
     value (for the hover tooltip's "last two measurements"), not just the delta."""
     tester = _tester_id()
     try:
-        client.post("/measurements", data={"measured_at": "2026-09-20", "biceps_l_in": "15.5", "biceps_r_in": "15.9"})
-        client.post("/measurements", data={"measured_at": "2026-09-27", "biceps_l_in": "16", "biceps_r_in": "16.3"})
+        earlier, later = [(clock.today() - timedelta(days=d)).isoformat() for d in (14, 7)]      # inside the page's default 3-month window whatever today is
+        client.post("/measurements", data={"measured_at": earlier, "biceps_l_in": "15.5", "biceps_r_in": "15.9"})
+        client.post("/measurements", data={"measured_at": later, "biceps_l_in": "16", "biceps_r_in": "16.3"})
         t = html.unescape(client.get("/measurements").text)
         assert 'data-chart-key="biceps_avg"' in t
         assert 'data-prior="15.7"' in t  # average of the prior entry's two sides
