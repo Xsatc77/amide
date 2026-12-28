@@ -1,5 +1,6 @@
 """Scheduled automatic backups: an encrypted whole-installation file in data/backups every few days, with the passphrase kept in the environment."""
 
+from tests.conftest import all_settings
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -70,6 +71,6 @@ def test_without_a_passphrase_or_with_a_short_one_nothing_happens(client, db, mo
 
 
 def test_settings_says_whether_automatic_backups_are_on(client, db, monkeypatch):
-    assert "Automatic backups are on" in client.get("/settings").text
+    assert "Automatic backups are on" in all_settings(client).text
     monkeypatch.setattr(config, "BACKUP_PASSPHRASE", "")
-    assert "Automatic backups are off" in client.get("/settings").text
+    assert "Automatic backups are off" in all_settings(client).text

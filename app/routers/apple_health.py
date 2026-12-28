@@ -17,7 +17,7 @@ from app.ingest import tokens
 from app.models import HealthEvent, HealthRaw, HealthReading, IngestToken, User, naive_utcnow
 
 router = APIRouter()
-BACK = "/settings#integrations"
+BACK = "/settings?section=data#integrations"
 
 # A new token's secret is kept here for one look, per browser session: the redirect target reads it and it is gone.
 # Assumes a single process (as Amide runs): with several workers a redirect could land on a worker that never saw the token.

@@ -5,7 +5,8 @@ import re
 import pytest
 
 PAGES = {"/body": 'id="overview-heading"', "/food": 'id="food-heading"', "/journal": 'id="journal-heading"', "/labs": 'id="labs-heading"'}
-STRIP = lambda page: page.split('aria-label="Section"')[1].split("</nav>")[0]
+def STRIP(page):
+    return page.split('aria-label="Section"')[1].split("</nav>")[0]
 
 
 @pytest.mark.parametrize("path", PAGES)

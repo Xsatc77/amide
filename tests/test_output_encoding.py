@@ -3,6 +3,7 @@
 Each page test stores a hostile string, fetches the page and parses it: a real tag, an event attribute, a script address or an unquoted
 break-out is a failure. The scanner is checked against a page that does break out, so it cannot pass by being blind."""
 
+from tests.conftest import all_settings
 import json
 from html.parser import HTMLParser
 
@@ -124,7 +125,7 @@ def test_a_failed_sign_in_name_is_shown_in_the_security_log_as_text(client, db):
     stranger.post("/notice", data={"understand": "1"})
     stranger.post("/login", data={"username": BREAK, "password": "Wrong1!"})
     assert db.scalar(select(SecurityEvent.id).where(SecurityEvent.event == "login_failed", SecurityEvent.username.contains("<svg"))) is not None
-    page = client.get("/settings")
+    page = all_settings(client)
     assert problems(page.text) == [] and "<svg/onload" not in page.text
 
 

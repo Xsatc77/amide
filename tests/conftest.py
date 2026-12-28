@@ -120,3 +120,16 @@ def clean(client):
 def db():
     with SessionLocal() as s:
         yield s
+
+
+class _AllSettings:
+    """What every section of Settings says, joined: for tests that look for one card without caring which section holds it."""
+
+    def __init__(self, texts, status_code):
+        self.text, self.status_code = "\n".join(texts), status_code
+
+
+def all_settings(browser):
+    from app.routers.settings import SECTIONS
+    pages = [browser.get(f"/settings?section={key}") for key, _, _ in SECTIONS]
+    return _AllSettings([p.text for p in pages if p.status_code == 200], pages[0].status_code)

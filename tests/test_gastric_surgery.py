@@ -1,6 +1,7 @@
 """Prior gastric surgery: no published formula adjusts TDEE for it, so Amide records the flag, says the estimate is less certain, and lets a
 measured daily calorie need (from a dietitian or an indirect-calorimetry test) replace the formula everywhere."""
 
+from tests.conftest import all_settings
 from datetime import date, datetime
 
 import pytest
@@ -40,7 +41,7 @@ def test_without_a_measured_need_nothing_changes():
 
 
 def test_the_settings_page_has_the_checkbox_and_the_field(client):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert 'name="prior_gastric_surgery"' in page and 'name="measured_tdee"' in page
 
 

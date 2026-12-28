@@ -1,5 +1,6 @@
 """The running build is shown honestly in the footer and in Settings."""
 
+from tests.conftest import all_settings
 import pytest
 
 from app import version
@@ -25,5 +26,5 @@ def test_the_version_is_on_the_page(client, me, monkeypatch, path):
 
 
 def test_settings_also_shows_the_database_revision(client, me):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "database 0" in page

@@ -1,3 +1,4 @@
+from tests.conftest import all_settings
 import re
 from datetime import datetime
 from pathlib import Path
@@ -94,7 +95,7 @@ def test_route_saves_and_redirects_back(client, db, me):
     add_reading(db, me, "step_count")
     add_reading(db, me, "heart_rate", unit="bpm")
     r = client.post("/settings/apple-health/choices", data={"metric": ["step_count"], "offered": ["step_count", "heart_rate"]}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/settings#integrations"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?section=data#integrations"
     assert choices.is_enabled(db, me, "step_count") and not choices.is_enabled(db, me, "heart_rate")
 
 
@@ -106,7 +107,7 @@ def test_dialog_opens_on_a_page_only_when_something_is_undecided(client, db, me)
     choices.save_choices(db, me, {"step_count"}, {"step_count"})
     page = client.get("/dashboard").text
     assert 'id="health-choices-dialog"' not in page                    # nothing to decide: other pages draw nothing (Settings keeps the manual list)
-    assert 'id="health-choices-dialog"' in client.get("/settings").text
+    assert 'id="health-choices-dialog"' in all_settings(client).text
 
 
 def test_dialog_html_has_section_and_metric_switches(client, db, me):
@@ -145,7 +146,7 @@ def test_manual_list_on_settings_shows_all_and_marks_new_ones(client, db, me):
     add_reading(db, me, "step_count")
     choices.save_choices(db, me, {"step_count"}, {"step_count"})
     add_reading(db, me, "flights_climbed")
-    page = client.get("/settings").text
+    page = all_settings(client).text
     dialog = page.split('id="health-choices-dialog"')[1].split("</dialog>")[0]
     assert "step_count" in dialog and "flights_climbed" in dialog and dialog.count(">New<") == 1
     assert "data-open-on-load" not in page.split('id="health-choices-dialog"')[1].split(">")[0]
@@ -241,7 +242,7 @@ def test_readings_from_before_pending_rows_still_bring_the_list_once(client, db,
     db.add(HealthReading(owner_id=me, metric="step_count", start_at=datetime(2024, 2, 6), end_at=datetime(2024, 2, 6), grain="day", value=1.0,
                          unit="count", source="Phone"))          # stored without a pending row, as before this change
     db.commit()
-    assert "step_count" in client.get("/settings").text.split('id="health-choices-dialog"')[1]
+    assert "step_count" in all_settings(client).text.split('id="health-choices-dialog"')[1]
     assert choices.undecided(db, me) == ["step_count"]          # seeded once; ordinary pages now see it cheaply
 
 

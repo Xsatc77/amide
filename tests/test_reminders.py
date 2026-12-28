@@ -1,5 +1,6 @@
 """Dose reminders sent as ntfy push messages (opt-in; the only outside call Amide makes on its own)."""
 
+from tests.conftest import all_settings
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -123,14 +124,14 @@ def test_a_failed_send_is_tried_again_on_the_next_round(setup):
 def test_settings_turns_reminders_on_and_makes_a_topic(client, db, me, monkeypatch):
     sent = Recorder()
     monkeypatch.setattr(reminders, "send_ntfy", sent)
-    assert "ntfy" in client.get("/settings").text
+    assert "ntfy" in all_settings(client).text
     r = client.post("/settings/reminders", data={"ntfy_enabled": "1", "ntfy_topic": ""}, follow_redirects=False)
     assert r.status_code == 303
     with SessionLocal() as s:
         user = s.get(User, me)
         assert user.ntfy_enabled is True and user.ntfy_topic and len(user.ntfy_topic) >= 20
         topic = user.ntfy_topic
-    assert topic in client.get("/settings").text
+    assert topic in all_settings(client).text
     client.post("/settings/reminders/test")
     assert sent.sent and sent.sent[0][1] == topic
     client.post("/settings/reminders", data={"ntfy_topic": topic})

@@ -1,3 +1,4 @@
+from tests.conftest import all_settings
 import html
 import re
 
@@ -232,7 +233,7 @@ def test_a_person_level_file_cannot_restore_everything(client, db, me, world):
 
 
 def test_the_settings_page_links_to_the_new_page(client):
-    page = text_of(client.get("/settings"))
+    page = text_of(all_settings(client))
     assert 'href="/backup"' in page and "Back up, export, share and restore" in page
 
 

@@ -141,7 +141,7 @@ async def photo_2fa(request: Request, session: Session = Depends(get_session), u
     now = sessions.now_utc()
 
     def back(state: str):
-        return RedirectResponse(f"/settings?photo2fa={state}#photo-2fa", status_code=303)
+        return RedirectResponse(f"/settings?section=account&photo2fa={state}#photo-2fa", status_code=303)
 
     if form.get("action") == "enable":
         if not user.totp_enabled:

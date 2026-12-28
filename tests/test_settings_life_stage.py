@@ -1,3 +1,4 @@
+from tests.conftest import all_settings
 import pytest
 
 from app.models import User
@@ -28,7 +29,7 @@ def test_an_unknown_life_stage_is_refused(client, db, me, reset_profile):
 
 
 def test_the_settings_page_lists_every_stage_with_its_label(client, reset_profile):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     for key in ("luteal", "pregnancy_1", "pregnancy_2", "pregnancy_3", "breastfeeding", "perimenopause", "pcos"):
         assert f'value="{key}"' in page
     assert "Perimenopause (-175)" in page and "name=\"life_stage\"" in page

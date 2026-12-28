@@ -1,5 +1,6 @@
 """The Progress Review AI summary: the agent is chosen in Settings, only the page's numbers are sent, the answer is kept per date range."""
 
+from tests.conftest import all_settings
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -57,12 +58,12 @@ def _clean_agent(client, me):
 
 def test_without_an_agent_the_page_points_to_settings_and_has_no_button(client, db, me):
     t = client.get(f"/progress?{RANGE}").text
-    assert 'href="/settings#ai"' in t and "Generate AI Summary" not in t
+    assert 'href="/settings?section=data#ai"' in t and "Generate AI Summary" not in t
 
 
 def test_settings_saves_an_agent_and_never_shows_the_key_again(client, db, me):
     assert _choose(client, ai_provider="anthropic", ai_api_key="sk-test-secret-123").status_code == 303
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "sk-test-secret-123" not in page and "A key is saved for your account." in page
     with SessionLocal() as s:
         user = s.get(User, me)

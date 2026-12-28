@@ -1,5 +1,6 @@
 """Settings > Medicines, and the red-and-black caution tape on peptides that are commonly flagged with them."""
 
+from tests.conftest import all_settings
 import pytest
 from sqlalchemy import select
 
@@ -40,7 +41,7 @@ def test_unrelated_pairs_and_empty_lists_are_not_flagged():
 def test_add_and_remove_a_medicine(client, db, me):
     r = client.post("/settings/medicines", data={"name": "  Metformin ", "notes": "500 mg"}, follow_redirects=False)
     assert r.status_code == 303 and meds(me) == ["Metformin"]
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert 'id="medicines"' in page and "Metformin" in page
     with SessionLocal() as s:
         mid = s.scalar(select(UserMedicine.id).where(UserMedicine.owner_id == me))
@@ -75,7 +76,7 @@ def test_a_medicine_can_carry_a_dose_text_shown_in_the_list(client, db, me):
     r = client.post("/settings/medicines", data={"name": "Dose Text Med", "dose_text": " 10 mg daily "}, follow_redirects=False)
     assert r.status_code == 303
     row = db.query(UserMedicine).filter_by(owner_id=me, name="Dose Text Med").one()
-    assert row.dose_text == "10 mg daily" and "10 mg daily" in client.get("/settings").text
+    assert row.dose_text == "10 mg daily" and "10 mg daily" in all_settings(client).text
     assert client.post("/settings/medicines", data={"name": "Too Long Dose", "dose_text": "x" * 81}).status_code == 422
     db.delete(row)
     db.commit()

@@ -1,3 +1,4 @@
+from tests.conftest import all_settings
 from app.auth import sessions
 from app.ingest import tokens
 from app.models import IngestToken
@@ -12,7 +13,7 @@ def _session_id(c):
 def test_health_token_works_for_a_non_admin_and_is_shown_once(client, db):
     with other_client("healthmember") as member:
         r = member.post("/settings/apple-health/token", data={"label": "iPhone"})
-        assert r.status_code == 303 and r.headers["location"] == "/settings#integrations"
+        assert r.status_code == 303 and r.headers["location"] == "/settings?section=data#integrations"
         token = db.query(IngestToken).one()
         assert token.scope == "health" and token.label == "iPhone"
         shown = apple_health.take_new_token(_session_id(member))
@@ -62,10 +63,10 @@ def test_at_most_ten_live_tokens_per_person(client, db, me):
     assert r.status_code == 303
     assert db.query(IngestToken).filter_by(scope="health", revoked_at=None).count() == 10
     assert db.query(IngestToken).filter_by(label="eleventh").count() == 0
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "You have 10 tokens, the most allowed" in page and 'action="/settings/apple-health/token"' not in page
     client.post(f"/settings/apple-health/token/{db.query(IngestToken).filter_by(label='phone 0').one().id}/revoke")
-    assert 'action="/settings/apple-health/token"' in client.get("/settings").text
+    assert 'action="/settings/apple-health/token"' in all_settings(client).text
 
 
 def test_the_watcher_admin_page_never_lists_or_revokes_health_tokens(client, db, me):

@@ -1,5 +1,6 @@
 """N-02 hashing off the event loop, N-03 PDF cap, N-05 credentials die with a password reset, N-13 security log."""
 
+from tests.conftest import all_settings
 import asyncio
 import logging
 
@@ -247,8 +248,8 @@ def test_record_never_raises_and_truncates():
 
 
 def test_only_the_admin_sees_the_security_log(client, fresh):
-    page = text(client.get("/settings"))
+    page = text(all_settings(client))
     assert "Security Log" in page
     accept(fresh)
     register(fresh, "Audited5")
-    assert "Security Log" not in text(fresh.get("/settings"))
+    assert "Security Log" not in text(all_settings(fresh))

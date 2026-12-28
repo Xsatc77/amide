@@ -22,7 +22,7 @@
   <div class="ai-summary">{{ summary_html }}</div>
   <p class="muted small">Written {{ summary.created_at | shortdate }} by {{ summary.model }} from only the numbers on this page for {{ r.start | shortdate }} to {{ r.end | shortdate }}. An AI summary can be wrong: check it against the numbers below. It is not medical advice.</p>
   {% elif not ai_ready %}
-  <p class="muted no-print">Choose an AI agent in <a href="/settings#ai">Settings</a> and this button will write a one-page, no-nonsense summary of this page's numbers.</p>
+  <p class="muted no-print">Choose an AI agent in <a href="/settings?section=data#ai">Settings</a> and this button will write a one-page, no-nonsense summary of this page's numbers.</p>
   {% else %}
   <p class="muted no-print">Sends only the numbers on this page for this date range to your chosen AI agent and keeps the one-page summary it writes.</p>
   {% endif %}

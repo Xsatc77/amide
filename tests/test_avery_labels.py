@@ -1,5 +1,6 @@
 """Avery 94500 round labels as a Word file: each peptide's own stored symbol, the numbered circles, and the item and check-in buttons."""
 
+from tests.conftest import all_settings
 import io
 import zipfile
 from datetime import date
@@ -143,7 +144,7 @@ def test_alignment_is_kept_within_half_an_inch_and_ignores_junk():
 
 
 def test_the_alignment_is_saved_in_settings_and_used_for_the_downloads(client, db, me):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "Avery 94500 Alignment" in page and 'action="/settings/avery-alignment"' in page and "alignment-test.docx" in page
     assert client.post("/settings/avery-alignment", data={"tl_x": "0.05", "tl_y": "-0.03", "br_x": "0.05", "br_y": "-0.03"}, follow_redirects=False).status_code == 303
     db.expire_all()

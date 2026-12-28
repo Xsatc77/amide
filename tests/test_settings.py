@@ -1,3 +1,4 @@
+from tests.conftest import all_settings
 import html
 from datetime import date, timedelta
 
@@ -32,8 +33,8 @@ def test_settings_page_has_user_and_integrations_sections(client):
     # Note: `client` (conftest's "Tester") is the first-ever account, so it IS the admin (see
     # conftest.py's client fixture docstring) -- this test only checks the sections every user gets;
     # Admin-section visibility is tested properly in Task 4 with an explicitly non-admin account.
-    t = text(client.get("/settings"))
-    assert 'id="user"' in t and 'id="integrations"' in t
+    t = text(all_settings(client))
+    assert 'id="account"' in t and 'id="integrations"' in t
     assert "Apple Health" in t and "Hume" in t and "Coming soon" in t
 
 
@@ -132,7 +133,7 @@ def test_email_saves_and_validates(client, db, me):
 
 
 def test_colorway_is_a_dropdown_with_all_options(client):
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert '<select name="colorway"' in t
     for label in ("Auto", "Light", "Dark", "Tequila Sunrise", "Fireworks", "Solarin", "The Bricks",
                  "Retro", "Greensleeves", "High Contrast"):
@@ -141,7 +142,7 @@ def test_colorway_is_a_dropdown_with_all_options(client):
 
 def test_colorway_dropdown_preselects_the_current_value(client, db, me):
     client.post("/settings/display", data={"colorway": "solarin"})
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert '<option value="solarin" selected>' in t
     client.post("/settings/display", data={"colorway": ""})  # reset for later tests
 
@@ -161,7 +162,7 @@ def test_colorway_saves_and_sets_data_theme(client, db, me):
 def test_colorway_save_returns_to_the_display_section(client, db):
     r = client.post("/settings/display", data={"colorway": "retro"}, follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"] == "/settings#display"
+    assert r.headers["location"] == "/settings?section=display#display"
     client.post("/settings/display", data={"colorway": ""})  # reset for later tests
 
 
@@ -185,12 +186,12 @@ def nonadmin():
 
 
 def test_admin_section_hidden_from_non_admin(nonadmin):
-    t = text(nonadmin.get("/settings"))
+    t = text(all_settings(nonadmin))
     assert 'id="admin"' not in t
 
 
 def test_admin_section_shown_to_admin(client):
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert 'id="admin"' in t and "Tester" in t
 
 
@@ -200,7 +201,7 @@ def test_admin_table_shows_last_login_in_admins_own_timezone(client, db, me):
         with SessionLocal() as s:
             s.get(User, me).last_login_at = __import__("datetime").datetime(2026, 6, 1, 12, 0, tzinfo=__import__("datetime").timezone.utc)
             s.commit()
-        t = text(client.get("/settings"))
+        t = text(all_settings(client))
         # 12:00 UTC on 2026-06-01 is 07:00 in America/Chicago (CDT, UTC-5) -- the UTC time must not appear as-is.
         assert "06/01/2026 07:00" in t
         assert "06/01/2026 12:00 UTC" not in t
@@ -399,7 +400,7 @@ def test_delete_user_cleans_up_shares_both_directions(client, db):
 
 
 def test_sharing_section_lists_other_users(client, db):
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert 'id="sharing"' in t
 
 
@@ -414,21 +415,21 @@ def test_sharing_toggle_grants_and_revokes(client, db):
         partner_id = s.scalar(select(User.id).where(User.username_key == "sharepartner"))
 
     r = client.post(f"/settings/sharing/{partner_id}/inventory", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/settings#sharing"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?section=sharing#sharing"
     with SessionLocal() as s:
         assert s.query(Share).filter_by(owner_id=me_id, grantee_id=partner_id,
                                         category=ShareCategory.INVENTORY).count() == 1
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert "Pending (Withdraw)" in t and "Shared ✓" not in t  # a new offer is pending until the grantee accepts it
     assert other.post(f"/settings/shared-with-me/{me_id}/inventory/accept").status_code == 303
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert "Shared ✓" in t  # the button itself reflects the accepted state, not just page chrome
 
     client.post(f"/settings/sharing/{partner_id}/inventory", data={"on": "0"})  # revoke
     with SessionLocal() as s:
         assert s.query(Share).filter_by(owner_id=me_id, grantee_id=partner_id,
                                         category=ShareCategory.INVENTORY).count() == 0
-    t = text(client.get("/settings"))
+    t = text(all_settings(client))
     assert "Shared ✓" not in t and "Pending (Withdraw)" not in t  # button reverted to "Not shared"
 
 
@@ -492,14 +493,14 @@ def test_sharing_route_422_for_bad_category(client, db):
 
 def test_discard_window_saves_and_defaults_to_28(client, db, me):
     try:
-        t = text(client.get("/settings"))
+        t = text(all_settings(client))
         assert 'value="28"' in t  # unset -> the form shows the application default, not blank
 
         r = client.post("/settings/discard-window", data={"default_discard_days": "45"}, follow_redirects=False)
         assert r.status_code == 303
         assert _current(me).default_discard_days == 45
 
-        t = text(client.get("/settings"))
+        t = text(all_settings(client))
         assert 'value="45"' in t
     finally:
         # client/Tester is shared across the whole suite -- reset so later tests see the default.
@@ -628,13 +629,13 @@ def _restore_body_profile_defaults() -> None:
 
 def test_expiration_defaults_save_show_and_reset(client, db, me):
     try:
-        t = text(client.get("/settings"))
+        t = text(all_settings(client))
         assert 'name="lyophilized_shelf_days"' in t and 'value="730"' in t and 'value="60"' in t
         r = client.post("/settings/expiration-defaults", data={"lyophilized_shelf_days": "540", "default_discard_days": "30", "bac_bottle_days": "45"}, follow_redirects=False)
         assert r.status_code == 303
         u = _current(me)
         assert (u.lyophilized_shelf_days, u.default_discard_days, u.bac_bottle_days) == (540, 30, 45)
-        t = text(client.get("/settings"))
+        t = text(all_settings(client))
         assert 'value="540"' in t and 'value="45"' in t
         client.post("/settings/expiration-defaults", data={"lyophilized_shelf_days": "", "default_discard_days": "", "bac_bottle_days": ""})
         u = _current(me)
@@ -667,14 +668,14 @@ def _clear_review(me):
 def test_progress_review_flags_save_show_feed_the_rules_and_reset(client, db, me):
     from app.progress.review import Rules
     try:
-        t = text(client.get("/settings"))
+        t = text(all_settings(client))
         assert 'name="review_loss_pct"' in t and 'value="1.0"' in t and 'value="28"' in t
         data = {"review_loss_pct": "1.5", "review_protein_g_per_kg": "1.0", "review_sleep_low": "3", "review_sleep_share_pct": "40", "review_bp_drop": "12", "review_retest_days": "42"}
         assert client.post("/settings/progress-review", data=data, follow_redirects=False).status_code == 303
         u = _current(me)
         assert (u.review_loss_pct, u.review_sleep_low, u.review_bp_drop, u.review_retest_days) == (1.5, 3, 12, 42)
         assert Rules.for_user(u) == Rules(loss_pct_per_week=1.5, protein_g_per_kg=1.0, sleep_low=3, sleep_low_share_pct=40.0, bp_drop=12, retest_days=42)
-        assert 'value="1.5"' in text(client.get("/settings"))
+        assert 'value="1.5"' in text(all_settings(client))
         client.post("/settings/progress-review", data={c: "" for c in REVIEW_COLUMNS})
         u = _current(me)
         assert all(getattr(u, c) is None for c in REVIEW_COLUMNS) and Rules.for_user(u) == Rules()
@@ -689,4 +690,4 @@ def test_progress_review_flags_reject_bad_numbers_and_save_nothing(client, db, m
 
 
 def test_bac_water_is_offered_as_90_days_from_first_use(client, db):
-    assert 'name="bac_bottle_days" type="number" min="1" max="3650" step="1" inputmode="numeric" value="90"' in client.get("/settings").text
+    assert 'name="bac_bottle_days" type="number" min="1" max="3650" step="1" inputmode="numeric" value="90"' in all_settings(client).text

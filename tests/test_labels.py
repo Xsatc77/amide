@@ -1,5 +1,6 @@
 """Vial labels: printed automatically when an order is checked in, and a "put these dates on your label" popup after reconstituting."""
 
+from tests.conftest import all_settings
 import html
 import re
 from datetime import date, timedelta
@@ -167,7 +168,7 @@ def test_a_single_vial_label_has_the_dates_and_concentration_filled_in(client, d
 # ---------------------------------------------------------------- settings
 
 def test_settings_has_a_labels_section_that_saves_and_validates(client, db, me):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert 'name="auto_print_labels"' in page and 'name="label_size"' in page
     r = client.post("/settings/labels", data={"label_size": "2x1"}, follow_redirects=False)           # the box unticked: auto print off
     assert r.status_code == 303

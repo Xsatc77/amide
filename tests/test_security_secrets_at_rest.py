@@ -1,5 +1,6 @@
 """S-07: 2FA seeds, AI keys and session ids are not readable from a copy of the database."""
 
+from tests.conftest import all_settings
 import logging
 
 import pytest
@@ -121,10 +122,10 @@ def test_a_page_still_renders_when_the_ai_key_is_unreadable_and_never_shows_a_ke
     with SessionLocal() as s:
         s.get(User, me).ai_api_key = AI_KEY
         s.commit()
-    page = client.get("/settings")
+    page = all_settings(client)
     assert page.status_code == 200 and AI_KEY not in page.text and "enc1:" not in page.text
     monkeypatch.setenv(secretbox.ENV_KEY, "another key")
-    page = client.get("/settings")
+    page = all_settings(client)
     assert page.status_code == 200 and "enc1:" not in page.text
     with SessionLocal() as s:
         s.get(User, me).ai_api_key = None

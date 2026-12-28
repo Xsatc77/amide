@@ -401,16 +401,16 @@
         {% for f in apple_card.figures %}<li><strong>{{ f.value }}</strong>{% if f.unit %} {{ f.unit }}{% endif %} <span class="muted">{{ f.label | lower }}</span></li>{% endfor %}
       </ul>
       {% else %}<p class="muted">Nothing from today yet.</p>{% endif %}
-      <p><a class="btn" href="/measurements?tab=apple">Open the Apple tab</a> <a class="btn btn-ghost" href="/settings#integrations">Settings</a></p>
+      <p><a class="btn" href="/measurements?tab=apple">Open the Apple tab</a> <a class="btn btn-ghost" href="/settings?section=data#integrations">Settings</a></p>
     </div>
     {% if apple_card.chart %}<div id="apple-chart-slot">{{ line_chart(apple_card.chart, 'Walking And Running Distance' ~ (' (' ~ apple_card.chart_unit ~ ')' if apple_card.chart_unit else ''), unit=apple_card.chart_unit, trace='blue') }}</div>{% endif %}
   </div>
   {% elif apple_card.state == 'waiting' %}
   <p class="muted">Your token is ready, but nothing has arrived from the phone yet. Run Manual Export in Health Auto Export to test.</p>
-  <p><a class="btn" href="/settings#integrations">Setup steps</a></p>
+  <p><a class="btn" href="/settings?section=data#integrations">Setup steps</a></p>
   {% else %}
   <p class="muted">Send your iPhone's Apple Health data to Amide with the Health Auto Export app: steps, weight, water, sleep and more, charted on the Body page.</p>
-  <p><a class="btn" href="/settings#integrations">Set up Apple Health</a></p>
+  <p><a class="btn" href="/settings?section=data#integrations">Set up Apple Health</a></p>
   {% endif %}
 </section>
 {% endif %}

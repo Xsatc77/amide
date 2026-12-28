@@ -1,5 +1,6 @@
 """S-01 registration can be closed, S-08 the Secure cookie flag, N-12 the passkey host pattern."""
 
+from tests.conftest import all_settings
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -62,7 +63,7 @@ def test_the_admin_can_open_registration_in_settings(client, fresh, closed_defau
     assert fresh.get("/register").status_code == 200
     assert "New User" in text(fresh.get("/welcome"))
     assert register(fresh, "Welcomed1").status_code == 303
-    assert "Allow New Users To Register" in text(client.get("/settings"))
+    assert "Allow New Users To Register" in text(all_settings(client))
 
 
 def test_only_an_admin_can_change_the_switch(client, closed_default):

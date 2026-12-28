@@ -77,6 +77,42 @@ def _review_fields():
     return [(column, label, whole, low, high, help_, getattr(Rules(), attr)) for column, attr, label, whole, low, high, help_ in RULE_FIELDS]
 
 
+SECTIONS = (
+    ("account", "Account And Security", "Username, password, two-factor sign-in, passkeys, time zone and email."),
+    ("reminders", "Reminders And Alerts", "Dose reminders, the calendar feed, dashboard alerts and the progress review."),
+    ("food-body", "Food, Body And Medicines", "Your body profile, the food search key and the medicines you take."),
+    ("inventory", "Inventory And Labels", "Expiration dates, vial labels, label sheet alignment and shopping."),
+    ("sharing", "Sharing", "Who can see your inventory or your personal data."),
+    ("display", "Display", "Units and colors."),
+    ("data", "Data And Integrations", "Backup and restore, the AI summary and Apple Health."),
+    ("admin", "Admin", "Registration, users and the security log."),
+)
+_SECTION_OF_PATH = (
+    ("/settings/username", "account"), ("/settings/password", "account"), ("/settings/timezone", "account"), ("/settings/email", "account"),
+    ("/settings/photo-2fa", "account"),
+    ("/settings/discard-window", "inventory"), ("/settings/expiration-defaults", "inventory"), ("/settings/labels", "inventory"),
+    ("/settings/avery-alignment", "inventory"), ("/settings/shopping", "inventory"),
+    ("/settings/reminders", "reminders"), ("/settings/calendar-feed", "reminders"), ("/settings/dashboard-thresholds", "reminders"),
+    ("/settings/progress-review", "reminders"),
+    ("/settings/usda-key", "food-body"), ("/settings/medicines", "food-body"), ("/settings/body-profile", "food-body"),
+    ("/settings/ai", "data"), ("/settings/units", "display"), ("/settings/display", "display"),
+    ("/settings/sharing", "sharing"), ("/settings/shared-with-me", "sharing"), ("/settings/admin", "admin"),
+)
+
+
+def _section_of(request: Request, is_admin: bool) -> str | None:
+    """The section this page shows: the one asked for in the address, or the one a failed form belongs to. None is the list."""
+    keys = {k for k, _, _ in SECTIONS if is_admin or k != "admin"}
+    asked = request.query_params.get("section")
+    if request.url.path == "/settings":
+        return asked if asked in keys else None
+    path = request.url.path
+    for prefix, key in _SECTION_OF_PATH:
+        if (path == prefix or path.startswith(prefix + "/")) and key in keys:
+            return key
+    return None
+
+
 def _render(request: Request, session: Session, *, errors: dict | None = None, status_code: int = 200):
     me = _me(session, request.state.user.id)
     other_users = session.scalars(
@@ -110,6 +146,7 @@ def _render(request: Request, session: Session, *, errors: dict | None = None, s
         "ntfy_suggestion": secrets.token_urlsafe(18), "ntfy_short": bool(me.ntfy_topic and len(me.ntfy_topic) < 12),
         "ntfy_server": config.NTFY_SERVER, "ai_providers": ai_summary.PROVIDERS,
         "auto_backup_on": bool(config.BACKUP_PASSPHRASE), "auto_backup_days": config.BACKUP_EVERY_DAYS, "auto_backup_keep": config.BACKUP_KEEP,
+        "sections": [(k, t, d) for k, t, d in SECTIONS if me.is_admin or k != "admin"], "section": _section_of(request, me.is_admin),
         "calendar_feed_url": f"{(config.PUBLIC_URL or str(request.base_url)).rstrip('/')}/calendar/feed/{me.calendar_token}.ics" if me.calendar_token else None,
     }
     shown = apple_health.take_new_token(request.state.session_id)
@@ -175,7 +212,7 @@ async def change_username(request: Request, session: Session = Depends(get_sessi
     audit.record(session, "username_changed", request, me, f"from {old_name} to {new_name}")
     session.commit()
     sessions.end_other_sessions(session, me.id, request.state.session_id)      # as after a password change
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=account", status_code=303)
 
 
 @router.post("/settings/password")
@@ -200,7 +237,7 @@ async def change_password(request: Request, session: Session = Depends(get_sessi
     audit.record(session, "password_changed", request, me, "other sessions and remembered devices ended")
     session.commit()
     sessions.end_other_sessions(session, me.id, request.state.session_id)
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=account", status_code=303)
 
 
 @router.post("/settings/timezone")
@@ -215,7 +252,7 @@ async def change_timezone(request: Request, session: Session = Depends(get_sessi
 
     _me(session, uid).timezone = tz or None
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=account", status_code=303)
 
 
 @router.post("/settings/email")
@@ -229,7 +266,7 @@ async def change_email(request: Request, session: Session = Depends(get_session)
 
     _me(session, uid).email = value or None
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=account", status_code=303)
 
 
 @router.post("/settings/discard-window")
@@ -247,7 +284,7 @@ async def change_discard_window(request: Request, session: Session = Depends(get
 
     _me(session, uid).default_discard_days = days
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=inventory", status_code=303)
 
 
 @router.post("/settings/reminders")
@@ -265,7 +302,7 @@ async def change_reminders(request: Request, session: Session = Depends(get_sess
         return _render(request, session, errors={"ntfy_topic": "Use 12 to 64 letters, digits, dashes or underscores."}, status_code=422)
     me.ntfy_enabled, me.ntfy_topic = enabled, topic or None
     session.commit()
-    return RedirectResponse("/settings#reminders", status_code=303)
+    return RedirectResponse("/settings?section=reminders#reminders", status_code=303)
 
 
 @router.post("/settings/usda-key")
@@ -281,7 +318,7 @@ async def change_usda_key(request: Request, session: Session = Depends(get_sessi
             return _render(request, session, errors={"usda_api_key": "That doesn't look like a FoodData Central key (letters and digits, 20 or more)."}, status_code=422)
         me.usda_api_key = key
     session.commit()
-    return RedirectResponse("/settings#usda", status_code=303)
+    return RedirectResponse("/settings?section=food-body#usda", status_code=303)
 
 
 @router.post("/settings/ai")
@@ -293,7 +330,7 @@ async def change_ai_agent(request: Request, session: Session = Depends(get_sessi
     if form.get("remove") or not provider:
         me.ai_provider = me.ai_model = me.ai_base_url = me.ai_api_key = None
         session.commit()
-        return RedirectResponse("/settings#ai", status_code=303)
+        return RedirectResponse("/settings?section=data#ai", status_code=303)
     if provider not in ai_summary.PROVIDERS:
         return _render(request, session, errors={"ai_provider": "Choose one of the agents listed."}, status_code=422)
     model = str(form.get("ai_model") or "").strip()[:80]
@@ -315,7 +352,7 @@ async def change_ai_agent(request: Request, session: Session = Depends(get_sessi
         return _render(request, session, errors={"ai_api_key": "This agent needs an API key."}, status_code=422)
     me.ai_provider, me.ai_model, me.ai_base_url = provider, model or None, base or None
     session.commit()
-    return RedirectResponse("/settings#ai", status_code=303)
+    return RedirectResponse("/settings?section=data#ai", status_code=303)
 
 
 @router.post("/settings/reminders/test")
@@ -327,7 +364,7 @@ def test_reminder(session: Session = Depends(get_session), uid: int = Depends(cu
         reminders.send_ntfy(config.NTFY_SERVER, me.ntfy_topic, "Amide reminders are working", "You will get a message like this when a dose is due.")
     except Exception:
         raise HTTPException(502, "The reminder server could not be reached") from None
-    return RedirectResponse("/settings#reminders", status_code=303)
+    return RedirectResponse("/settings?section=reminders#reminders", status_code=303)
 
 
 @router.post("/settings/calendar-feed")
@@ -343,7 +380,7 @@ async def change_calendar_feed(request: Request, session: Session = Depends(get_
     else:
         raise HTTPException(422, "Unknown action")
     session.commit()
-    return RedirectResponse("/settings#calendar-feed", status_code=303)
+    return RedirectResponse("/settings?section=reminders#calendar-feed", status_code=303)
 
 
 @router.post("/settings/labels")
@@ -361,7 +398,7 @@ async def change_label_settings(request: Request, session: Session = Depends(get
             return _render(request, session, errors={"label_layout": str(exc)}, status_code=422)
     me.auto_print_labels, me.label_size, me.label_layout = bool(form.get("auto_print_labels")), size, layout
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=inventory", status_code=303)
 
 
 @router.post("/settings/avery-alignment")
@@ -380,7 +417,7 @@ async def change_avery_alignment(request: Request, session: Session = Depends(ge
         values[key] = v
     _me(session, uid).avery_align = values if any(values.values()) else None
     session.commit()
-    return RedirectResponse("/settings#avery-alignment", status_code=303)
+    return RedirectResponse("/settings?section=inventory#avery-alignment", status_code=303)
 
 
 MAX_MEDICINES = 60
@@ -407,7 +444,7 @@ async def add_medicine(request: Request, session: Session = Depends(get_session)
         return _render(request, session, errors=errors, status_code=422)
     session.add(UserMedicine(owner_id=uid, name=name, notes=notes, dose_text=dose_text))
     session.commit()
-    return RedirectResponse("/settings#medicines", status_code=303)
+    return RedirectResponse("/settings?section=food-body#medicines", status_code=303)
 
 
 @router.post("/settings/medicines/{medicine_id}/delete")
@@ -417,7 +454,7 @@ def delete_medicine(medicine_id: int, session: Session = Depends(get_session), u
         raise HTTPException(status_code=404)
     session.delete(med)
     session.commit()
-    return RedirectResponse("/settings#medicines", status_code=303)
+    return RedirectResponse("/settings?section=food-body#medicines", status_code=303)
 
 
 @router.post("/settings/shopping")
@@ -434,7 +471,7 @@ async def change_shopping_defaults(request: Request, session: Session = Depends(
     me = _me(session, uid)
     me.shop_china_shipping_cents, me.shop_us_shipping_cents = round(china * 100), round(us * 100)
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=inventory", status_code=303)
 
 
 @router.post("/settings/dashboard-thresholds")
@@ -460,7 +497,7 @@ async def change_dashboard_thresholds(request: Request, session: Session = Depen
     me.low_stock_default = parsed["low_stock_default"]
     me.shipment_delay_days = parsed["shipment_delay_days"]
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=reminders", status_code=303)
 
 
 @router.post("/settings/body-profile")
@@ -580,7 +617,7 @@ async def change_body_profile(request: Request, session: Session = Depends(get_s
     me.water_goal_oz = water_goal_oz
     me.prior_gastric_surgery, me.measured_tdee = surgery, measured_tdee
     session.commit()
-    return RedirectResponse("/settings#user", status_code=303)
+    return RedirectResponse("/settings?section=food-body#user", status_code=303)
 
 
 @router.post("/settings/units")
@@ -591,7 +628,7 @@ async def change_units(request: Request, session: Session = Depends(get_session)
         return _render(request, session, errors={"units": "Pick one of the choices in the list."}, status_code=422)
     _me(session, uid).units = value
     session.commit()
-    return RedirectResponse("/settings#display", status_code=303)
+    return RedirectResponse("/settings?section=display#display", status_code=303)
 
 
 @router.post("/settings/display")
@@ -610,7 +647,7 @@ async def change_display(request: Request, session: Session = Depends(get_sessio
 
     _me(session, uid).colorway = colorway
     session.commit()
-    return RedirectResponse("/settings#display", status_code=303)
+    return RedirectResponse("/settings?section=display#display", status_code=303)
 
 
 @router.post("/settings/sharing/{grantee_id}/{category}")
@@ -643,7 +680,7 @@ async def toggle_share(grantee_id: int, category: str, request: Request,
         session.delete(existing)
         audit.record(session, "share_removed", request, session.get(User, uid), f"{cat.value} from user {grantee_id}")
         session.commit()
-    return RedirectResponse("/settings#sharing", status_code=303)
+    return RedirectResponse("/settings?section=sharing#sharing", status_code=303)
 
 
 def _my_received_share(session: Session, uid: int, owner_id: int, category: str) -> Share | None:
@@ -670,7 +707,7 @@ def accept_received_share(owner_id: int, category: str, request: Request, sessio
         except StaleDataError:          # declined (deleted) by a simultaneous request: nothing left to accept
             session.rollback()
             raise HTTPException(status_code=404)
-    return RedirectResponse("/settings#sharing", status_code=303)
+    return RedirectResponse("/settings?section=sharing#sharing", status_code=303)
 
 
 @router.post("/settings/shared-with-me/{owner_id}/{category}/decline")
@@ -686,7 +723,7 @@ def decline_received_share(owner_id: int, category: str, request: Request, sessi
         session.commit()
     except StaleDataError:              # a simultaneous request already removed it
         session.rollback()
-    return RedirectResponse("/settings#sharing", status_code=303)
+    return RedirectResponse("/settings?section=sharing#sharing", status_code=303)
 
 
 @router.post("/settings/shared-with-me/{owner_id}/{category}/remove")
@@ -705,7 +742,7 @@ def remove_received_share(owner_id: int, category: str, request: Request, sessio
     session.delete(share)
     audit.record(session, "share_declined", request, session.get(User, uid), f"{cat.value} from user {owner_id}")
     session.commit()
-    return RedirectResponse("/settings#sharing", status_code=303)
+    return RedirectResponse("/settings?section=sharing#sharing", status_code=303)
 
 
 @router.post("/settings/admin/registration")
@@ -716,7 +753,7 @@ async def admin_registration(request: Request, session: Session = Depends(get_se
     registration.set_open(session, allow)
     audit.record(session, "registration_changed", request, me, "open" if allow else "closed")
     session.commit()
-    return RedirectResponse("/settings#admin", status_code=303)
+    return RedirectResponse("/settings?section=admin#admin", status_code=303)
 
 
 @router.post("/settings/admin/users/new")
@@ -745,7 +782,7 @@ async def admin_add_user(request: Request, session: Session = Depends(get_sessio
     links.add_starter_links(session, new_user.id)
     audit.record(session, "admin_user_created", request, me, f"created {new_user.username}")
     session.commit()
-    return RedirectResponse("/settings#admin", status_code=303)
+    return RedirectResponse("/settings?section=admin#admin", status_code=303)
 
 
 @router.post("/settings/admin/users/{user_id}/reset-password")
@@ -764,7 +801,7 @@ async def admin_reset_password(user_id: int, request: Request, session: Session 
     audit.record(session, "admin_password_reset", request, _me(session, request.state.user.id), f"for {target.username}")
     session.commit()
     sessions.end_all_sessions(session, target.id)
-    return RedirectResponse("/settings#admin", status_code=303)
+    return RedirectResponse("/settings?section=admin#admin", status_code=303)
 
 
 @router.post("/settings/admin/users/{user_id}/remove-2fa")
@@ -775,7 +812,7 @@ async def admin_remove_2fa(user_id: int, request: Request, session: Session = De
     audit.record(session, "admin_2fa_removed", request, _me(session, request.state.user.id), f"for {target.username}")
     session.commit()
     sessions.end_all_sessions(session, target.id)      # also forgets remembered devices and deletes the passkeys: a stolen session must not outlive this
-    return RedirectResponse("/settings#admin", status_code=303)
+    return RedirectResponse("/settings?section=admin#admin", status_code=303)
 
 
 @router.post("/settings/admin/users/{user_id}/delete")
@@ -844,7 +881,7 @@ async def admin_delete_user(user_id: int, request: Request, session: Session = D
         uploads.delete_lab_report(filename)
     for filename in photo_filenames:
         body_photos.delete_file(filename)
-    return RedirectResponse("/settings#admin", status_code=303)
+    return RedirectResponse("/settings?section=admin#admin", status_code=303)
 
 
 EXPIRATION_FIELDS = (("lyophilized_shelf_days", "Lyophilized peptides"), ("default_discard_days", "Reconstituted peptides"), ("bac_bottle_days", "BAC Water"))
@@ -874,7 +911,7 @@ async def change_expiration_defaults(request: Request, session: Session = Depend
     for field, days in values.items():
         setattr(me, field, days)
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=inventory", status_code=303)
 
 
 @router.post("/settings/progress-review")
@@ -902,4 +939,4 @@ async def change_progress_review(request: Request, session: Session = Depends(ge
     for column, number in values.items():
         setattr(me, column, number)
     session.commit()
-    return RedirectResponse("/settings", status_code=303)
+    return RedirectResponse("/settings?section=reminders", status_code=303)

@@ -1945,3 +1945,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 .quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; }
 .quick-actions .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 @media (max-width: 360px) { .quick-actions { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Settings: the list of sections ---------- */
+.settings-index { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 640px; }
+.settings-index-link { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; }
+.settings-index-link:hover { background: var(--bg); }
+.settings-layout-index { grid-template-columns: minmax(0, 1fr); }
+.settings-nav a.active { background: var(--accent-soft); }

@@ -1,5 +1,6 @@
 """Shop this protocol: the plan built from a protocol's course totals and every vendor's current price list."""
 
+from tests.conftest import all_settings
 import html
 import math
 from datetime import date, timedelta
@@ -186,10 +187,10 @@ def test_the_protocols_page_has_the_shop_button_and_dialog(client, db, me):
 
 
 def test_settings_has_a_shopping_section_with_the_defaults_and_saves_them(client, db, me):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert 'name="china_shipping"' in page and 'value="60"' in page and 'name="us_shipping"' in page and 'value="30"' in page
     assert client.post("/settings/shopping", data={"china_shipping": "55", "us_shipping": "25"}, follow_redirects=False).status_code == 303
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert 'value="55"' in page and 'value="25"' in page
     assert client.post("/settings/shopping", data={"china_shipping": "-5", "us_shipping": "25"}).status_code == 422
 

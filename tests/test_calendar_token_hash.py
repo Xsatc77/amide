@@ -1,5 +1,6 @@
 """The calendar feed address is found by its SHA-256 and kept sealed: a copy of the database holds neither a readable nor a guessable address."""
 
+from tests.conftest import all_settings
 import hashlib
 import os
 import sqlite3
@@ -35,7 +36,7 @@ def test_the_database_holds_a_hash_and_a_sealed_copy_never_the_address(client, m
 def test_the_feed_opens_by_the_address_and_settings_still_shows_it(client, me):
     token = make_feed(client)
     assert client.get(f"/calendar/feed/{token}.ics").status_code == 200
-    assert f"/calendar/feed/{token}.ics" in client.get("/settings").text
+    assert f"/calendar/feed/{token}.ics" in all_settings(client).text
     assert client.get("/calendar/feed/not-the-address.ics").status_code == 404
 
 

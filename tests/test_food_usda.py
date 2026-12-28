@@ -1,5 +1,6 @@
 """Live food search against the USDA FoodData Central (opt-in: needs a free API key set by whoever runs Amide)."""
 
+from tests.conftest import all_settings
 import pytest
 
 from app import config
@@ -86,7 +87,7 @@ def test_a_key_saved_in_settings_turns_the_search_on_and_is_never_shown_again(cl
     assert client.post("/settings/usda-key", data={"usda_api_key": mine}, follow_redirects=False).status_code == 303
     assert "data-usda-search" in client.get("/measurements", params={"tab": "food"}).text
     assert client.get("/food/usda", params={"q": "banana"}).status_code == 200 and f"api_key={mine}" in seen[0]
-    assert mine not in client.get("/settings").text
+    assert mine not in all_settings(client).text
     assert client.post("/settings/usda-key", data={"remove": "1"}, follow_redirects=False).status_code == 303
     assert client.get("/food/usda", params={"q": "banana"}).status_code == 404
 

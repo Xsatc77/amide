@@ -1,6 +1,7 @@
 """Security hardening, shared data and untrusted files: S-03 vendors, S-12 backup zip, backup SQL, N-06 Apple Health,
 N-08 parsers, N-09 sharing, S-15 calendar feed. Invented names only."""
 
+from tests.conftest import all_settings
 import gzip
 import hashlib
 import io
@@ -398,22 +399,21 @@ def test_the_sharing_table_shows_usernames_only(client, pat_id):
     with SessionLocal() as s:
         s.get(User, pat_id).email = "pat-private@example.test"
         s.commit()
-    page = client.get("/settings").text
-    start = page.index('id="sharing"')
-    section = page[start:page.index('id="medicines"')]
+    page = client.get("/settings?section=sharing").text
+    section = page[page.index('id="sharing"'):]
     assert "SecPat" in section and "pat-private@example.test" not in section and "ast login" not in section
 
 
 def test_shared_with_me_lists_who_shares_and_lets_me_remove_it(client, pat, db, me, pat_id):
     assert client.post(f"/settings/sharing/{pat_id}/inventory", data={"on": "1"}, follow_redirects=False).status_code == 303
-    assert "Tester offers to share their inventory with you." in pat.get("/settings").text      # pending: nothing is shared yet
+    assert "Tester offers to share their inventory with you." in all_settings(pat).text      # pending: nothing is shared yet
     assert pat.post(f"/settings/shared-with-me/{me}/inventory/accept").status_code == 303
-    page = pat.get("/settings").text
+    page = all_settings(pat).text
     assert "Shared With Me" in page and "Tester shares their inventory with you." in page
     assert pat.post(f"/settings/shared-with-me/{me}/inventory/remove").status_code == 303
     db.expire_all()
     assert db.scalar(select(Share).where(Share.owner_id == me, Share.grantee_id == pat_id)) is None
-    assert "Nobody shares their data with you right now." in pat.get("/settings").text
+    assert "Nobody shares their data with you right now." in all_settings(pat).text
 
 
 def test_a_person_can_only_remove_shares_granted_to_them(client, pat, db, me, pat_id):

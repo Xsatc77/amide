@@ -1,5 +1,6 @@
 """'Today' follows the signed-in person's time zone, not the server's (a server in UTC is already Tuesday at 8 PM Monday in Central time)."""
 
+from tests.conftest import all_settings
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -92,4 +93,4 @@ def test_a_junk_zone_cookie_is_ignored(client):
 def test_every_page_tells_the_browser_to_report_its_zone_and_settings_says_what_system_time_means(client):
     assert "/static/js/base.js" in client.get("/dashboard").text            # the zone script is a static file now (the page policy allows no inline scripts)
     assert "amide_tz" in client.get("/static/js/base.js").text
-    assert "this device" in client.get("/settings").text.lower()
+    assert "this device" in all_settings(client).text.lower()

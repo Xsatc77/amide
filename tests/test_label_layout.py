@@ -1,5 +1,6 @@
 """Custom label sheets: the person enters the label maker's measurements (sheet, columns and rows, label size, margins, pitch, shape)."""
 
+from tests.conftest import all_settings
 import pytest
 from sqlalchemy import select
 
@@ -83,7 +84,7 @@ def test_an_invalid_custom_sheet_is_refused_and_nothing_is_saved(client):
 
 
 def test_settings_offers_the_custom_sheet_fields(client):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     for name in ("cols", "rows", "width", "height", "top", "left", "h_pitch", "v_pitch", "shape", "unit", "page"):
         assert f'name="{name}"' in page
     assert 'value="custom"' in page

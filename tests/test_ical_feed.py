@@ -1,5 +1,6 @@
 """A private calendar feed (iCal) that Apple, Google and Outlook calendars can subscribe to."""
 
+from tests.conftest import all_settings
 from datetime import date, timedelta
 
 import pytest
@@ -53,13 +54,13 @@ def feed(me):
 
 
 def test_settings_makes_a_link_that_works_without_signing_in(client, db, me, feed):
-    assert "calendar/feed" not in client.get("/settings").text
+    assert "calendar/feed" not in all_settings(client).text
     r = client.post("/settings/calendar-feed", data={"action": "create"}, follow_redirects=False)
     assert r.status_code == 303
     with SessionLocal() as s:
         token = s.get(User, me).calendar_token
     assert token and len(token) >= 32
-    assert f"/calendar/feed/{token}.ics" in client.get("/settings").text
+    assert f"/calendar/feed/{token}.ics" in all_settings(client).text
     with TestClient(app) as anon:
         r = anon.get(f"/calendar/feed/{token}.ics")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar") and "no-store" in r.headers["cache-control"]

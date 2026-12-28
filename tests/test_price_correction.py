@@ -1,5 +1,6 @@
 """Price correction (administrator): fix which library card a vendor's product name is matched to, and add the cards that are missing. Invented names only."""
 
+from tests.conftest import all_settings
 import html
 import re
 from datetime import date
@@ -46,7 +47,7 @@ def test_only_the_administrator_can_see_or_use_it(client, db):
 
 
 def test_settings_links_to_it_for_the_administrator(client):
-    assert f'href="{URL}"' in client.get("/settings").text
+    assert f'href="{URL}"' in all_settings(client).text
 
 
 def test_each_product_is_listed_once_with_every_vendors_price_and_its_current_match(client, db):

@@ -1,5 +1,6 @@
 """Outbound requests: SSRF guard, DNS pinning, the AI "own server" address, ntfy topics. No test touches the network."""
 
+from tests.conftest import all_settings
 import io
 import socket
 import urllib.error
@@ -279,23 +280,23 @@ def test_an_old_short_topic_keeps_working_and_the_page_warns(client, me, db):
         u = s.get(User, me)
         u.ntfy_enabled, u.ntfy_topic = True, "oldtopic1"
         s.commit()
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "oldtopic1" in page and "too short" in page.lower()
     assert client.post("/settings/reminders", data={"ntfy_enabled": "1", "ntfy_topic": "oldtopic1"}, follow_redirects=False).status_code == 303
     with SessionLocal() as s:
         u = s.get(User, me)
         u.ntfy_enabled, u.ntfy_topic = False, None
         s.commit()
-    assert "too short" not in client.get("/settings").text.lower()
+    assert "too short" not in all_settings(client).text.lower()
 
 
 def test_the_page_offers_a_random_suggestion_and_explains_public_topics(client, db):
     import re
-    page = client.get("/settings").text
+    page = all_settings(client).text
     m = re.search(r'data-ntfy-suggestion="([A-Za-z0-9_-]{24})"', page)
     assert m
     assert "anyone who knows the name" in page
-    assert m.group(1) not in client.get("/settings").text      # a fresh suggestion every time
+    assert m.group(1) not in all_settings(client).text      # a fresh suggestion every time
 
 
 def test_send_ntfy_refuses_unsafe_servers_and_never_crashes_the_loop(net):

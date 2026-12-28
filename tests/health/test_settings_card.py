@@ -1,3 +1,4 @@
+from tests.conftest import all_settings
 import re
 from datetime import datetime, timedelta
 
@@ -13,7 +14,7 @@ def add_raw(db, owner, ago_minutes=3, status="parsed", note=None, size=2048, sha
 
 
 def test_card_shows_waiting_then_last_received(client, db, me):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "Waiting for first data" in page and "Create token" in page
     assert "data-open-health-choices" not in page and "Change what is shown" not in page      # nothing received: the dialog renders nothing, so no button
     add_raw(db, me, ago_minutes=3)
@@ -21,7 +22,7 @@ def test_card_shows_waiting_then_last_received(client, db, me):
         db.add(HealthReading(owner_id=me, metric="step_count", start_at=datetime(2024, 2, 6, i), end_at=datetime(2024, 2, 6, i + 1),
                              grain="hour", value=1.0, unit="count", source="Phone"))
     db.commit()
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "Waiting for first data" not in page
     assert "Last received 3 minutes ago, 3 readings" in page
     assert "data-open-health-choices" in page and "Change what is shown" in page
@@ -30,18 +31,18 @@ def test_card_shows_waiting_then_last_received(client, db, me):
 def test_change_button_also_shows_when_only_events_arrived(client, db, me):
     db.add(HealthEvent(owner_id=me, kind="workout", external_id="w", start_at=datetime(2024, 2, 6), name="x"))
     db.commit()
-    assert "data-open-health-choices" in client.get("/settings").text
+    assert "data-open-health-choices" in all_settings(client).text
 
 
 def test_new_token_secret_is_shown_once_and_the_address_uses_the_request_host(client, db, me):
     client.post("/settings/apple-health/token", data={"label": "Phone"}, follow_redirects=False)      # the redirect target is the one look
-    page = client.get("/settings").text
+    page = client.get("/settings?section=data").text      # the one look is on the Data section
     secret = re.search(r"Authorization: Bearer (\S+?)<", page).group(1)
     assert secret.startswith("amide_hlt_")
     assert "http://testserver/api/ingest/health" in page
     assert page.count(secret) >= 2        # the shown line and its copy button
     assert client.cookies.get("amide_session")       # the browser session the secret was kept for
-    again = client.get("/settings").text
+    again = client.get("/settings?section=data").text
     assert secret not in again
     assert "Phone" in again and "Revoke" in again       # later only the label and prefix remain
     assert apple_health.take_new_token(sessions.hash_token(client.cookies.get("amide_session"))) is None
@@ -55,7 +56,7 @@ def test_event_counts_listed_for_stored_only_kinds(client, db, me):
     data = apple_health.card_data(db, me, "http://testserver/")
     assert data["event_counts"][0] == (2, "workout", "workouts") and data["event_counts"][3] == (1, "ECG", "ECGs") and data["event_total"] == 3
     assert data["ingest_url"] == "http://testserver/api/ingest/health" and data["header_line"] is None
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "workout" in page.lower() and "ecg" in page.lower()
 
 
@@ -67,7 +68,7 @@ def test_recent_receipts_listed_newest_first_max_ten(db, me):
 
 
 def test_card_never_contains_a_domain_other_than_the_request_host(client, db, me):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     start = page.index('id="apple-health"')
     end = page.index("</section>", start) if "</section>" in page[start:] else len(page)
     text = re.sub(r"<[^>]+>", " ", page[start:start + 20000])
@@ -95,7 +96,7 @@ def test_unclaimed_token_secrets_expire_and_are_dropped_on_the_next_write(monkey
 
 
 def test_card_states_the_64_mb_cap_and_the_setting_that_raises_it(client):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     card = page[page.index('id="apple-health"'):]
     assert "64 MB" in card and "AMIDE_HEALTH_MAX_MB" in card and "512 MB" not in card
 
@@ -105,14 +106,14 @@ def test_card_counts_every_stored_kind_including_none_yet(client, db, me):
     db.add(HealthEvent(owner_id=me, kind="workout", external_id="w", start_at=datetime(2024, 2, 6), name="x"))
     db.add(HealthEvent(owner_id=me, kind="ecg", external_id="e", start_at=datetime(2024, 2, 6)))
     db.commit()
-    card = client.get("/settings").text.split('id="apple-health"')[1]
+    card = all_settings(client).text.split('id="apple-health"')[1]
     line = re.search(r"Also kept: ([^<]+)\.", card).group(1)
     assert line == ("1 workout, 0 symptoms, 0 states of mind, 1 ECG, 0 heart rate notifications, 0 cycle tracking entries, 0 medications")
 
 
 def test_revoke_asks_first(client, db, me):
     client.post("/settings/apple-health/token", data={"label": "Phone"}, follow_redirects=False)
-    card = client.get("/settings").text.split('id="apple-health"')[1]
+    card = all_settings(client).text.split('id="apple-health"')[1]
     assert re.search(r'<form method="post" action="/settings/apple-health/token/\d+/revoke"[^>]*data-confirm="[^"]+"', card)
 
 

@@ -7,20 +7,30 @@
 {% block content %}
 <div class="page-head"><div><h1>Settings</h1><p class="muted small">Amide {{ app_version() }} · database {{ db_revision or "unknown" }}</p></div></div>
 
-<div class="settings-layout">
+<div class="settings-layout{% if not section %} settings-layout-index{% endif %}">
+  {% if section %}
   <nav class="settings-nav" aria-label="Settings sections">
-    <a href="#user">User</a>
-    <a href="#sharing">Sharing</a>
-    <a href="#medicines">Medicines</a>
-    <a href="#display">Display</a>
-    <a href="#integrations">Integrations</a>
-    {% if me.is_admin %}<a href="#admin">Admin</a>{% endif %}
+    {% for key, title, blurb in sections %}
+    <a href="/settings?section={{ key }}"{% if section == key %} aria-current="true" class="active"{% endif %}>{{ title }}</a>
+    {% endfor %}
   </nav>
+  {% endif %}
 
   <div class="settings-sections">
-    <section id="user" class="builder-step">
-      <h2 class="section-title">User</h2>
+    {% if not section %}
+    <ul class="settings-index">
+      {% for key, title, blurb in sections %}
+      <li><a class="settings-index-link" href="/settings?section={{ key }}"><strong>{{ title }}</strong><span class="muted small">{{ blurb }}</span></a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="small"><a href="/settings">&larr; All Settings</a></p>
+    {% endif %}
+    {% if section in ('account', 'reminders', 'food-body', 'inventory', 'data') %}
+    <section id="{{ section }}" class="builder-step">
+      <h2 class="section-title">{% for key, title, blurb in sections %}{% if key == section %}{{ title }}{% endif %}{% endfor %}</h2>
 
+{% if section == 'account' %}
       <form method="post" action="/settings/username" class="settings-form" novalidate>
         <h3 class="small muted">Change Username</h3>
         <div class="grid">
@@ -37,7 +47,9 @@
         </div>
         <button type="submit" class="btn btn-primary">Save username</button>
       </form>
+{% endif %}
 
+{% if section == 'account' %}
       <form method="post" action="/settings/password" class="settings-form" novalidate>
         <h3 class="small muted">Change Password</h3>
         <div class="grid">
@@ -59,19 +71,25 @@
         <p class="small muted">Changing your password signs you out everywhere else, but keeps this session signed in.</p>
         <button type="submit" class="btn btn-primary">Save password</button>
       </form>
+{% endif %}
 
+{% if section == 'account' %}
       <div class="settings-form">
         <h3 class="small muted">Two-Factor Authentication</h3>
         <p>Status: <span class="status {{ 'status-active' if me.totp_enabled else '' }}">{{ 'On' if me.totp_enabled else 'Off' }}</span></p>
         <a class="btn" href="/account/2fa">Manage two-factor authentication</a>
       </div>
+{% endif %}
 
+{% if section == 'account' %}
       <div class="settings-form">
         <h3 class="small muted">Passkeys</h3>
         <p>Sign in with Face ID, a fingerprint or your device PIN, with no password or code.</p>
         <a class="btn" href="/account/passkeys">Manage passkeys</a>
       </div>
+{% endif %}
 
+{% if section == 'account' %}
       <div class="settings-form" id="photo-2fa">
         <h3 class="small muted">Body Recomp Photo 2FA</h3>
         {% set photo_msg = {'on': 'Body Recomp Photo 2FA is turned on. Photos stay blurred until you enter an authenticator code.',
@@ -92,7 +110,9 @@
         <form method="post" action="/settings/photo-2fa"><input type="hidden" name="action" value="enable"><button type="submit" class="btn btn-primary">Turn on</button></form>
         {% endif %}
       </div>
+{% endif %}
 
+{% if section == 'account' %}
       <form method="post" action="/settings/timezone" class="settings-form" novalidate>
         <h3 class="small muted">Timezone</h3>
         <p class="small muted">Used to display times like "last login" in Admin. Doesn't change dates on Protocols or Calendar yet.</p>
@@ -108,7 +128,9 @@
         </label>
         <button type="submit" class="btn btn-primary">Save timezone</button>
       </form>
+{% endif %}
 
+{% if section == 'account' %}
       <form method="post" action="/settings/email" class="settings-form" novalidate>
         <h3 class="small muted">Email <span class="muted small">(used for sharing features, coming soon)</span></h3>
         <label class="field {{ 'has-error' if errors.email }}">
@@ -118,7 +140,9 @@
         </label>
         <button type="submit" class="btn btn-primary">Save email</button>
       </form>
+{% endif %}
 
+{% if section == 'inventory' %}
       <form method="post" action="/settings/expiration-defaults" class="settings-form" novalidate>
         <h3 class="small muted">Default Expiration Dates</h3>
         <p class="small muted">How many days each kind of stock is good for. These are only starting points: they fill in a new date, and nothing already dated changes unless you change it yourself. You can still set a different date on any vial, bottle or order. Emptying a box goes back to Amide&rsquo;s own number (730, 28 and 60).</p>
@@ -139,7 +163,9 @@
         </label>
         <button type="submit" class="btn btn-primary">Save</button>
       </form>
+{% endif %}
 
+{% if section == 'reminders' %}
       <form method="post" action="/settings/progress-review" class="settings-form" novalidate>
         <h3 class="small muted">Progress Review Flags</h3>
         <p class="small muted">The numbers the Progress Review page uses to raise a flag. Each flag shows the rule it used, so you can judge it yourself. Emptying a box goes back to Amide&rsquo;s own number, shown in the box.</p>
@@ -153,7 +179,9 @@
         {% endfor %}
         <button type="submit" class="btn btn-primary">Save</button>
       </form>
+{% endif %}
 
+{% if section == 'reminders' %}
       <form method="post" action="/settings/dashboard-thresholds" class="settings-form" novalidate>
         <h3 class="small muted">Dashboard Alert Defaults</h3>
         <p class="small muted">Used when an item doesn't have its own low-stock number set, and for
@@ -172,7 +200,9 @@
         </label>
         <button type="submit" class="btn btn-primary">Save</button>
       </form>
+{% endif %}
 
+{% if section == 'reminders' %}
       <div class="settings-form" id="reminders">
         <h3 class="small muted">Dose Reminders (ntfy)</h3>
         <p class="small muted">Amide can push a message to your phone when a dose is due and not yet logged, at the time of day set on the protocol (Fasting 6:30, Waking 7:00, AM 8:00, Pre-workout 4:30 PM, Post-workout 6:30 PM, PM 8:00 PM, Before bed 9:30 PM, Bedtime 10:00 PM; &ldquo;Any time&rdquo; doses get no reminder), in your own time zone. Install the free <strong>ntfy</strong> app and subscribe to your topic. <strong>This is the one thing Amide sends to the outside on its own</strong>: a short message (peptide and dose) to {{ ntfy_server }}.</p>
@@ -186,7 +216,9 @@
         </form>
         {% if me.ntfy_topic %}<form method="post" action="/settings/reminders/test"><button type="submit" class="btn btn-ghost">Send a test message</button></form>{% endif %}
       </div>
+{% endif %}
 
+{% if section == 'food-body' %}
       <div class="settings-form" id="usda">
         <h3 class="small muted">USDA Food Search</h3>
         <p class="small muted">Paste a free <a href="https://fdc.nal.usda.gov/api-key-signup.html" target="_blank" rel="noopener">FoodData Central key</a> to add <strong>Search the USDA database</strong> to the Add food dialog. Amide contacts USDA only when you press Search there, and sends the words you typed and the key. The key is kept with your account and is never shown again or included in your exports.</p>
@@ -198,7 +230,9 @@
           {% if me.usda_api_key %}<button type="submit" name="remove" value="1" class="btn btn-ghost">Remove key</button>{% endif %}
         </form>
       </div>
+{% endif %}
 
+{% if section == 'data' %}
       <div class="settings-form" id="ai">
         <h3 class="small muted">AI Summary</h3>
         <p class="small muted">Pick the AI agent that writes the one-page summary on the Progress Review page. When you press <strong>Generate AI Summary</strong> there, Amide sends only that page's numbers for the chosen dates (plus the notes you keep on that page; no name, e-mail or photos) to the agent you pick here, with your key. Nothing is sent at any other time. Chat subscriptions such as Claude.ai or ChatGPT usually do not include an API key: the key comes from the provider's developer console and is billed separately. Choose &ldquo;My own server&rdquo; to keep everything at home. The key is kept with your account and is never shown again or included in your exports.</p>
@@ -219,7 +253,9 @@
           {% if me.ai_provider %}<button type="submit" name="remove" value="1" class="btn btn-ghost">Turn off and remove the key</button>{% endif %}
         </form>
       </div>
+{% endif %}
 
+{% if section == 'reminders' %}
       <div class="settings-form" id="calendar-feed">
         <h3 class="small muted">Subscribe To Your Calendar</h3>
         <p class="small muted">A private address your phone or computer calendar (Apple, Google, Outlook) can subscribe to. Every dose due in the next three months shows up at its time of day, with a pop-up alert. Anyone with the address can read your dose schedule, so treat it like a password: keep it to yourself and never post it. If it may have leaked, use Make a new address, which cancels the old one at once.</p>
@@ -231,7 +267,9 @@
         <form method="post" action="/settings/calendar-feed"><input type="hidden" name="action" value="create"><button type="submit" class="btn btn-primary">Create a private calendar address</button></form>
         {% endif %}
       </div>
+{% endif %}
 
+{% if section == 'inventory' %}
       <form method="post" action="/settings/labels" class="settings-form" novalidate>
         <h3 class="small muted">Vial Labels</h3>
         <p class="small muted">When you check in an order, a page of vial labels (name, size, lot, blank boxes for the reconstitution and expiry dates, "Research Use Only") opens and your browser's print window appears by itself.</p>
@@ -265,7 +303,9 @@
         <button type="submit" class="btn btn-primary">Save</button>
         {% if me.label_size == 'custom' and me.label_layout %}<a class="btn btn-ghost" href="/inventory/labels/test" target="_blank" rel="noopener">Print a test sheet</a>{% endif %}
       </form>
+{% endif %}
 
+{% if section == 'inventory' %}
       <form method="post" action="/settings/avery-alignment" class="settings-form" id="avery-alignment" novalidate>
         <h3 class="small muted">Avery 94500 Alignment</h3>
         <p class="small muted">If the printed circles do not land on the label circles, tell Amide how far off they are and it moves them in the Word file, so you do not need a scaling setting on the printer.
@@ -286,7 +326,9 @@
         <button type="submit" class="btn btn-primary">Save</button>
         <a class="btn btn-ghost" href="/inventory/labels/alignment-test.docx">Download Test Sheet</a>
       </form>
+{% endif %}
 
+{% if section == 'inventory' %}
       <form method="post" action="/settings/shopping" class="settings-form" novalidate>
         <h3 class="small muted">Shopping</h3>
         <p class="small muted">What the &ldquo;Shop this protocol&rdquo; plan assumes each vendor order costs to ship. You can also change these
@@ -303,7 +345,9 @@
         </label>
         <button type="submit" class="btn btn-primary">Save</button>
       </form>
+{% endif %}
 
+{% if section == 'food-body' %}
       <form method="post" action="/settings/body-profile" class="settings-form" novalidate>
         <h3 class="small muted">Body Profile</h3>
         <p class="small muted">Used by the macro calculator to estimate your calorie and macro targets.</p>
@@ -407,15 +451,20 @@
         </div>
         <button type="submit" class="btn btn-primary">Save body profile</button>
       </form>
+{% endif %}
 
+{% if section == 'data' %}
       <div class="settings-form">
         <h3 class="small muted">Backup &amp; Restore</h3>
         <p class="small muted">Back up, export, share and restore your data, in encrypted files.</p>
         <p class="small muted" id="auto-backup-status">{{ 'Automatic backups are on: an encrypted whole-installation backup is written to data/backups every ' ~ auto_backup_days ~ ' days and the newest ' ~ auto_backup_keep ~ ' are kept. Copy that folder somewhere safe.' if auto_backup_on else 'Automatic backups are off. Whoever runs Amide can turn them on with AMIDE_BACKUP_PASSPHRASE (see docs/DEPLOYING.md).' }}</p>
         <a class="btn" href="/backup">Go to Backup &amp; restore</a>
       </div>
+{% endif %}
     </section>
+    {% endif %}
 
+{% if section == 'sharing' %}
     <section id="sharing" class="builder-step">
       <h2 class="section-title">Sharing</h2>
       <p class="small muted">Choose who can see your inventory or your personal data (protocols). Nothing is shared until you offer it here and the other person accepts it — and it's one-directional: sharing with someone doesn't let you see theirs. An offer shows as Pending until they accept.</p>
@@ -483,7 +532,9 @@
       <p class="small muted">Nobody shares their data with you right now.</p>
       {% endif %}
     </section>
+{% endif %}
 
+{% if section == 'food-body' %}
     <section id="medicines" class="builder-step">
       <h2 class="section-title">Medicines</h2>
       <p class="small muted">List the prescription and over-the-counter medicines you take. Peptides that are commonly flagged
@@ -509,7 +560,9 @@
         <button type="submit" class="btn btn-primary">Add medicine</button>
       </form>
     </section>
+{% endif %}
 
+{% if section == 'display' %}
     <section id="display" class="builder-step">
       <h2 class="section-title">Display</h2>
       <form method="post" action="/settings/units" class="settings-form" novalidate>
@@ -538,7 +591,9 @@
         <button type="submit" class="btn btn-primary">Save colorway</button>
       </form>
     </section>
+{% endif %}
 
+{% if section == 'data' %}
     <section id="integrations" class="builder-step">
       <h2 class="section-title">Integrations</h2>
       <div class="integration-grid">
@@ -549,8 +604,9 @@
         </div>
       </div>
     </section>
+{% endif %}
 
-    {% if me.is_admin %}
+    {% if me.is_admin and section == 'admin' %}
     <section id="admin" class="builder-step">
       <h2 class="section-title">Admin</h2>
       <p><a class="btn" href="/settings/price-correction">Price correction</a> <span class="muted small">&mdash; fix which peptide each product on the price lists is matched to, and add the ones the library is missing</span></p>

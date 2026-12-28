@@ -11,7 +11,7 @@
 {% if status == 'missing' %}
 <div class="empty">
   <p><strong>Add a few details to see your energy numbers.</strong></p>
-  <p class="muted">Missing: {{ missing | join(', ') }}. Set your body profile in <a href="/settings#user">Settings</a> and log a weigh-in under <a href="/measurements">Measurements</a>.</p>
+  <p class="muted">Missing: {{ missing | join(', ') }}. Set your body profile in <a href="/settings?section=food-body">Settings</a> and log a weigh-in under <a href="/measurements">Measurements</a>.</p>
 </div>
 {% else %}
 {% set total = r.split_pct %}

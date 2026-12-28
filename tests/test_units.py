@@ -1,5 +1,6 @@
 """US or metric display units: stored in US, converted when typed in and when shown."""
 
+from tests.conftest import all_settings
 import pytest
 from sqlalchemy import select
 
@@ -34,7 +35,7 @@ def test_the_units_setting_is_validated_and_saved(client, db, me):
     assert client.post("/settings/units", data={"units": "metric"}, follow_redirects=False).status_code == 303
     db.expire_all()
     assert db.get(User, me).units == "metric"
-    assert 'value="metric" selected' in client.get("/settings").text
+    assert 'value="metric" selected' in all_settings(client).text
     client.post("/settings/units", data={"units": "us"})
 
 
@@ -58,7 +59,7 @@ def test_us_users_see_no_change(client, db, me):
 
 
 def test_metric_water_and_height_in_settings(client, db, me, metric):
-    page = client.get("/settings").text
+    page = all_settings(client).text
     assert "Height (cm)" in page and "Water goal override (mL)" in page
     client.post("/settings/body-profile", data={"height_in": "180", "water_goal_oz": "2500"})
     db.expire_all()
