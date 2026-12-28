@@ -124,7 +124,7 @@
   <details class="scale-import"{{ ' open' if errors.scale_import }}>
     <summary class="btn btn-ghost">Import from a scale (Renpho CSV)</summary>
     <form method="post" action="/measurements/import-scale" enctype="multipart/form-data" class="scale-import-form" data-scale-import>
-      <p class="muted small">Export your readings from the Renpho app as a CSV, save it on this device, then choose it here.</p>
+      <p class="muted small">Export your readings from the Renpho app as a CSV, save it on this device, then choose it here. A smart tape measure&rsquo;s export works too: its circumferences are added to the measurement on that day.</p>
       <label class="field"><span>CSV file</span><input type="file" name="file" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel"></label>
       <details class="scale-paste">
         <summary class="small">Can&rsquo;t choose the file? Paste its text instead</summary>

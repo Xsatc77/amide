@@ -4,8 +4,10 @@ not pick up the body-composition reading). Masses are stored in pounds, so a kil
 
 import csv
 import io
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from operator import attrgetter
 
 from app.units import LB_PER_KG
 
@@ -32,6 +34,14 @@ COLUMNS = {
     "metabolic age": ("scale_metabolic_age", False),
     "whr": ("scale_whr", False),
 }
+# the smart tape measure's labels -> field on BodyMeasurement; a label not listed here and with a number is reported back as unused
+TAPE_COLUMNS = {
+    "neck": "neck_in", "chest": "chest_in", "waist": "waist_in", "hip": "hips_in",
+    "l-bicep": "biceps_l_in", "r-bicep": "biceps_r_in", "l-forearm": "forearm_l_in", "r-forearm": "forearm_r_in",
+    "l-thigh": "quad_l_in", "r-thigh": "quad_r_in", "l-calf": "calf_l_in", "r-calf": "calf_r_in",
+}
+_TAPE_CELL = re.compile(r"^(?P<label>[^:()]+)\((?P<unit>inch|in|cm)\):(?P<value>.*)$", re.IGNORECASE)
+_INCHES_PER_CM = 1 / 2.54
 _DATE_FORMATS = ("%Y.%m.%d", "%Y-%m-%d", "%Y/%m/%d")
 _MAX_BYTES = 2_000_000
 
@@ -50,6 +60,7 @@ class Reading:
 class Parsed:
     readings: list[Reading] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    unused: list[str] = field(default_factory=list)      # tape measurements with a number that Amide has no box for (the abdomen, for one)
 
 
 def _name_and_unit(header: str) -> tuple[str, str]:
@@ -89,6 +100,38 @@ def _when(date_text: str, time_text: str) -> datetime:
     raise ValueError("time")
 
 
+def _tape_when(text: str) -> datetime:
+    """"Dec 28  2026 at 16:23:22" (the tape's own wording)."""
+    return datetime.strptime(" ".join(text.split()), "%b %d %Y at %H:%M:%S")
+
+
+def _parse_tape(rows: list[list[str]]) -> Parsed:
+    """The smart tape measure's export: one line per session, the date and time first, then `Label(unit):value` cells, dashes where nothing was measured."""
+    result = Parsed()
+    for number, row in enumerate((r for r in rows if r and any(c.strip() for c in r)), start=1):
+        try:
+            stamp = _tape_when(row[0])
+        except ValueError:
+            result.errors.append(f"Line {number}: the date or time could not be read.")
+            continue
+        values: dict[str, float] = {}
+        for cell in row[1:]:
+            match = _TAPE_CELL.match(cell.strip())
+            number_ = _number(match["value"]) if match else None
+            if match is None or number_ is None:
+                continue
+            label = match["label"].strip().lower()
+            if label not in TAPE_COLUMNS:
+                if match["label"].strip() not in result.unused:
+                    result.unused.append(match["label"].strip())
+                continue
+            values[TAPE_COLUMNS[label]] = round(number_ * _INCHES_PER_CM, 2) if match["unit"].lower() == "cm" else number_
+        if values:
+            result.readings.append(Reading(stamp, values))
+    result.readings.sort(key=attrgetter("stamp"))
+    return result
+
+
 def parse(text: str) -> Parsed:
     """The readings in a Renpho CSV, oldest first (so a later reading is stored after an earlier one), with a line for each row that could not be read."""
     if len(text.encode("utf-8", "ignore")) > _MAX_BYTES:
@@ -100,6 +143,8 @@ def parse(text: str) -> Parsed:
     header = next((r for r in rows if r and any(c.strip() for c in r)), None)
     if header is None:
         raise ImportError_("That file is empty.")
+    if any(_TAPE_CELL.match(c.strip()) for c in header[1:]):
+        return _parse_tape(rows)
     names = [_name_and_unit(h) for h in header]
     where = {name: i for i, (name, _) in enumerate(names)}
     if "date" not in where or "weight" not in where:

@@ -124,3 +124,42 @@ def test_a_metric_user_sees_scale_masses_in_kilograms(client, db, me):
     finally:
         user.units = previous
         db.commit()
+
+
+# ---- the smart tape measure's export ------------------------------------------------------------------------------------------------------
+
+TAPE = ("Nov 03  2026 at 09:15:42, Neck(inch):15.50, Shoulder(inch):--, L-Bicep(inch):13.25, R-Bicep(inch):13.75, Chest(inch):40.10, Waist(inch):34.30, "
+        "Abdomen(inch):35.80, Hip(inch):39.90, L-Thigh(inch):23.40, R-Thigh(inch):23.60, L-Calf(inch):15.20, R-Calf(inch):15.10, L-Forearm(inch):10.40, "
+        "R-Forearm(inch):10.60, Custom Part 3(inch):--, Waist-Hip Ratio:0.86, ")
+
+
+def test_a_tape_export_gives_each_circumference_on_its_own_field_and_the_exact_time():
+    result = renpho.parse(TAPE + "\n")
+    (reading,) = result.readings
+    assert reading.stamp == datetime(2026, 11, 3, 9, 15, 42)
+    assert reading.values == {"neck_in": 15.50, "biceps_l_in": 13.25, "biceps_r_in": 13.75, "chest_in": 40.10, "waist_in": 34.30, "hips_in": 39.90,
+                              "quad_l_in": 23.40, "quad_r_in": 23.60, "calf_l_in": 15.20, "calf_r_in": 15.10, "forearm_l_in": 10.40, "forearm_r_in": 10.60}
+    assert result.errors == [] and result.unused == ["Abdomen"]        # Amide has no abdomen box: the reader reports it rather than dropping it unnoticed
+
+
+def test_a_centimetre_tape_export_is_stored_in_inches():
+    (reading,) = renpho.parse("Nov 10  2026 at 08:00:00, Waist(cm):101.6, Neck(cm):--, ").readings
+    assert reading.values == {"waist_in": 40.0}
+
+
+def test_a_tape_line_with_a_date_that_cannot_be_read_is_reported_not_guessed():
+    result = renpho.parse("Someday, Waist(inch):40.0, ")
+    assert result.readings == [] and len(result.errors) == 1
+
+
+def test_importing_a_tape_file_fills_the_weigh_in_taken_the_same_day_and_adds_a_row_otherwise(client, db, me):
+    upload(client, csv("1,2026.11.03,07:40:00,200.0,30.1,25.5,51.0,70.0,140.0,40.0,80.0,3.2,6.4,15.0,30.0,50.0,100.0,149.0,20.5,9,1800,41,--,--,--,--,--,--,--,--"))
+    r = upload(client, TAPE + "\n")
+    assert r.status_code == 303 and "merged=1" in r.headers["location"] and "imported=0" in r.headers["location"]
+    (row,) = db.scalars(select(BodyMeasurement).where(BodyMeasurement.owner_id == me)).all()
+    assert row.weight_lbs == 200.0 and row.waist_in == 34.30 and row.neck_in == 15.50
+    again = upload(client, TAPE + "\n")                                  # the same file again adds nothing
+    assert "imported=0" in again.headers["location"] and "merged=0" in again.headers["location"]
+    other = upload(client, "Jan 05  2027 at 09:00:00, Waist(inch):39.5, ")
+    assert "imported=1" in other.headers["location"]
+    assert db.query(BodyMeasurement).count() == 2
