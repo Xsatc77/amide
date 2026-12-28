@@ -13,6 +13,12 @@
     <a class="btn" href="/measurements?tab=journal&amp;edit={{ today_iso }}">Journal</a>
   </div>
 </div>
+<div class="quick-actions">
+  <a class="btn btn-primary" href="#doses">Log Dose</a>
+  <a class="btn btn-primary" href="/measurements?tab=measurements&amp;new=1">Weigh In</a>
+  <a class="btn btn-primary" href="/measurements?tab=food">Log Meal</a>
+  <a class="btn btn-primary" href="/workouts">Start Workout</a>
+</div>
 {% set quick_return_to = "/today" %}
 {% include "workouts/_quick_dialog.html" %}
 
@@ -26,6 +32,7 @@
 </div>
 {% endif %}
 
+<div id="doses"></div>
 {% if not due %}
 <div class="empty"><p><strong>Nothing due today.</strong></p></div>
 {% else %}

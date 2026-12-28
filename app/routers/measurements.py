@@ -721,13 +721,15 @@ def _entry_form(row: BodyMeasurement, u) -> dict:
 @router.get("/measurements")
 def list_measurements(request: Request, tab: str = "measurements",
                       range_param: str | None = Query(None, alias="range"),
-                      as_of_param: str | None = Query(None, alias="as_of"), edit_entry: int | None = None,
+                      as_of_param: str | None = Query(None, alias="as_of"), edit_entry: int | None = None, new: int | None = None,
                       session: Session = Depends(get_session), uid: int = Depends(current_user_id)):
     if edit_entry is not None:            # the Edit button on an entry: the form opens filled with that entry's values
         row = session.scalar(select(BodyMeasurement).where(BodyMeasurement.id == edit_entry, BodyMeasurement.owner_id == uid))
         if row is None:
             raise HTTPException(404, "Measurement not found")
         return _render(request, session, uid, tab="measurements", form=_entry_form(row, units.for_user(request.state.user)), extra={"edit_id": row.id})
+    if new and tab == "measurements":       # "Weigh In" on Today: the form opens empty
+        return _render(request, session, uid, tab="measurements", extra={"new_entry": True})
     if tab == "macros":                    # the old Macros tab is now the Food tab
         return RedirectResponse("/measurements?tab=food", status_code=303)
     if range_param is None and tab == "labs":          # labs are drawn a few times a year: show all of them unless a range is picked

@@ -19,7 +19,7 @@ from app.templating import templates
 router = APIRouter()
 _register_lock = threading.Lock()      # serialises account creation (see register)
 
-HOME = "/dashboard"  # the front page
+HOME = "/today"  # the front page: the day's doses and the four daily jobs
 BANNER_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                 ".webp": "image/webp"}
 

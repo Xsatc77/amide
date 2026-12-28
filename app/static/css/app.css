@@ -1940,3 +1940,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
   .btn-add { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .btn-add.btn-add-secondary { bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- Today: the four daily jobs ---------- */
+.quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; }
+.quick-actions .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+@media (max-width: 360px) { .quick-actions { grid-template-columns: repeat(2, 1fr); } }

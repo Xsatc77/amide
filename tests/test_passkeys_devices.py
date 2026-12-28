@@ -94,7 +94,7 @@ def test_a_passkey_signs_you_in_from_a_fresh_browser_without_a_password_or_code(
     assert not signed_in(fresh)
 
     r = passkey_login(fresh, phone)
-    assert r.status_code == 200 and r.json()["next"] == "/dashboard"
+    assert r.status_code == 200 and r.json()["next"] == "/today"
     assert signed_in(fresh)                                   # 2FA is on for this account, and no code was asked
     with SessionLocal() as s:
         assert s.query(Passkey).filter(Passkey.user_id == user("keyed2").id).one().last_used_at is not None
@@ -179,7 +179,7 @@ def test_ticking_remember_skips_the_code_next_time(fresh):
     assert devices.COOKIE in r.headers["set-cookie"] and "Max-Age=1209600" in r.headers["set-cookie"]
     fresh.post("/logout")
     r = fresh.post("/login", data={"username": name, "password": PW})
-    assert r.headers["location"] == "/dashboard" and signed_in(fresh)
+    assert r.headers["location"] == "/today" and signed_in(fresh)
 
 
 def test_without_the_tick_the_code_is_asked_every_time(fresh):
@@ -195,7 +195,7 @@ def test_a_remembered_device_expires_after_the_trusted_days(fresh, clock):
     log_in_with_code(fresh, name, secret, remember=True)
     clock["now"] += timedelta(days=config.TRUSTED_DEVICE_DAYS - 1)
     accept(fresh)                                                 # a day later the idle session is long gone: the notice comes first
-    assert fresh.post("/login", data={"username": name, "password": PW}).headers["location"] == "/dashboard"
+    assert fresh.post("/login", data={"username": name, "password": PW}).headers["location"] == "/today"
     clock["now"] += timedelta(days=2)
     fresh.post("/logout")
     accept(fresh)

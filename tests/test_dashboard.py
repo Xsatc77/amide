@@ -258,9 +258,9 @@ def test_dashboard_placeholder_cards_present(client, db):
     assert "Weight" in t and "Journal" in t
 
 
-def test_home_redirects_to_dashboard(client, db):
+def test_home_redirects_to_today(client, db):
     r = client.get("/", follow_redirects=False)
-    assert r.headers["location"] == "/dashboard"
+    assert r.headers["location"] == "/today"
 
 
 def test_viewer_dropdown_lists_users_who_shared_with_me(client, db, me):

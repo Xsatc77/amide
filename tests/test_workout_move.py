@@ -142,7 +142,7 @@ def test_a_cancelled_day_is_a_missed_day_in_the_workout_stat(client, db, me):
 def test_the_dashboard_shows_a_missed_day_as_a_black_pulsing_x_with_a_white_trace_ring(client, db, me):
     day = _plan(me, "Mover L", _letter())
     client.post(f"/workouts/day/{day}/cancel", data={"from_date": clock.today().isoformat()})
-    text = client.get("/").text
+    text = client.get("/dashboard").text
     missed = re.search(r'workout-day-dot workout-day-missed">(.*?)</span>', text, re.S).group(1)
     assert 'class="wk-x"' in missed and "wk-trace-done" in missed
     css = client.get("/static/css/app.css").text

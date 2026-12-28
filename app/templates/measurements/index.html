@@ -247,7 +247,7 @@
 {% endmacro %}
 
 {% set entry_problem = errors and (errors | length) > (1 if errors.scale_import else 0) %}
-<dialog id="measurement-dialog" class="dialog dialog-wide"{{ ' data-open-on-load' if entry_problem or edit_id }}>
+<dialog id="measurement-dialog" class="dialog dialog-wide"{{ ' data-open-on-load' if entry_problem or edit_id or new_entry }}>
   <form method="post" action="{{ '/measurements/' ~ edit_id ~ '/edit' if edit_id else '/measurements' }}" class="settings-form" novalidate>
     <header class="dialog-head">
       <h2>{{ 'Edit Measurement' if edit_id else 'Log A Measurement' }}</h2>
