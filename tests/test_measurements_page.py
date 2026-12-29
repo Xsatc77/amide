@@ -56,11 +56,12 @@ def test_log_a_measurement_button_renders_even_with_zero_measurements(client, db
 
 def test_chart_points_carry_date_and_value_for_the_hover_tooltip(client, db, me):
     try:
-        client.post("/measurements", data={"measured_at": "2026-09-20", "weight_lbs": "181"})
-        client.post("/measurements", data={"measured_at": "2026-09-28", "weight_lbs": "180"})
+        earlier, later = clock.today() - timedelta(days=14), clock.today() - timedelta(days=7)      # inside the page's default 3-month window whatever today is
+        client.post("/measurements", data={"measured_at": earlier.isoformat(), "weight_lbs": "181"})
+        client.post("/measurements", data={"measured_at": later.isoformat(), "weight_lbs": "180"})
         t = client.get("/measurements").text
         assert 'class="chart-point"' in t
-        assert 'data-date="09/28/2026"' in t and 'data-value="180"' in t
+        assert f'data-date="{later:%m/%d/%Y}"' in t and 'data-value="180"' in t
     finally:
         _clear_measurements(me)
 
@@ -112,7 +113,7 @@ def test_measurements_page_respects_personal_data_sharing(client, db, me):
     with SessionLocal() as s:
         other_id = s.scalar(select(User.id).where(User.username_key == "measuresharepartner"))
     try:
-        r = other.post("/measurements", data={"measured_at": "2026-09-28", "weight_lbs": "222.2"},
+        r = other.post("/measurements", data={"measured_at": (clock.today() - timedelta(days=7)).isoformat(), "weight_lbs": "222.2"},
                        follow_redirects=False)
         assert r.status_code == 303
 
@@ -364,7 +365,7 @@ def test_overview_chart_lists_every_trackable_metric_and_heart_rate(client, db, 
     try:
         with SessionLocal() as s:
             tester = s.scalar(select(User).where(User.username_key == "tester"))
-            s.add(BodyMeasurement(owner_id=tester.id, measured_at=date(2026, 9, 28), weight_lbs=180,
+            s.add(BodyMeasurement(owner_id=tester.id, measured_at=clock.today() - timedelta(days=7), weight_lbs=180,
                                   heart_rate_bpm=62, systolic=120, diastolic=80))
             s.commit()
         t = client.get("/measurements").text
