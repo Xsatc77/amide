@@ -1965,3 +1965,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
   .import-protocol { position: static; flex-basis: 100%; }
   .import-form { min-width: 0; width: 100%; box-sizing: border-box; }
 }
+
+/* A sale's gain or loss: a loss reads in the danger colour, a gain in green. */
+.sale-gain { color: #2e9e5b; font-weight: 600; }
+.sale-loss { color: var(--danger); font-weight: 600; }

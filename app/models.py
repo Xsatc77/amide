@@ -469,6 +469,19 @@ class InventoryItem(Base):
         return lots[-1] if lots else ""
 
     @property
+    def unit_cost(self) -> float | None:
+        """What one unit cost on average over every order of this item that has a cost, each order's share of shipping and tax included (the same
+        basis the Spending page uses). None when no order has a cost."""
+        spent = units = 0
+        for line in self.order_items:
+            cost = line.total_cost
+            if cost is None or cost <= 0:
+                continue
+            spent += cost
+            units += line.quantity
+        return spent / units if units else None
+
+    @property
     def available_count(self) -> int:
         """Medicine/BAC Water: received quantity (from checked-in orders only) minus
         reconstituted/sold. Supply: the plain count column. A short or damaged receipt caught at
@@ -683,6 +696,18 @@ class Sale(Base):
     @property
     def price(self) -> float:
         return self.price_cents / 100
+
+    @property
+    def cost(self) -> float | None:
+        """What the units sold cost: their count times the item's average cost of one, shipping and tax included. None when no order of the item has a cost."""
+        unit = self.inventory_item.unit_cost
+        return None if unit is None else unit * self.quantity
+
+    @property
+    def gain(self) -> float | None:
+        """The price taken minus what the units cost: positive is a gain, negative a loss. None when the cost is not known."""
+        cost = self.cost
+        return None if cost is None else self.price - cost
 
 
 class ActiveVial(Base):

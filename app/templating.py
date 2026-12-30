@@ -104,6 +104,14 @@ def money(value: float | None) -> str:
     return "" if value is None else f"${value:,.2f}"
 
 
+def gain(value: float | None) -> str:
+    """A gain or loss with its sign: +$22.00, -$14.00; a dash when it cannot be worked out."""
+    if value is None:
+        return "—"
+    value = round(value, 2)
+    return f"+${value:,.2f}" if value > 0 else f"-${-value:,.2f}" if value < 0 else "$0.00"
+
+
 def mg(value: float | None) -> str:
     return "" if value is None else f"{value:g} mg"
 
@@ -121,6 +129,7 @@ def num(value) -> str:
 
 templates.env.filters["num"] = num
 templates.env.filters["money"] = money
+templates.env.filters["gain"] = gain
 templates.env.filters["titled"] = title_case
 templates.env.filters["mg"] = mg
 templates.env.filters["shortdate"] = shortdate
