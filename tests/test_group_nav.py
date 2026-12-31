@@ -30,7 +30,7 @@ def test_the_strip_lists_the_group_and_marks_the_current_tab(client, db):
     assert _labels(strip) == ["Today", "Dashboard"]
     assert re.search(r'aria-current="page"[^>]*>Dashboard<', strip)
     supplies = _nav(client.get("/inventory/orders").text, "Section")
-    assert _labels(supplies) == ["Stock", "Orders", "Spending", "Vendors"]
+    assert _labels(supplies) == ["Stock", "Orders", "Spending", "Vendors", "Sold"]
     assert re.search(r'aria-current="page"[^>]*>Orders<', supplies)
     assert re.search(r'aria-current="page"[^>]*>Goal Stacks<', _nav(client.get("/library/stacks").text, "Section"))
 

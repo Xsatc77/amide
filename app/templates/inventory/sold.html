@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% set active_nav = "inventory" %}
+{% block title %}Sold{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Sold</h1>
+    <p class="muted">Every sale, newest first. Cost is the item's average cost per unit (shipping and tax included) times the quantity sold.</p>
+  </div>
+</div>
+
+{% if not sales %}
+<div class="empty"><p><strong>No sales yet.</strong></p><p class="muted">When you sell something from an item's page, it is listed here.</p></div>
+{% else %}
+<section aria-labelledby="sold-total-heading" class="sold-total">
+  <h2 id="sold-total-heading" class="section-title">Total Gain/Loss</h2>
+  <p class="sold-total-figure {{ 'sale-gain' if total_gain > 0 else 'sale-loss' if total_gain < 0 else '' }}">{{ total_gain | gain }}</p>
+  <p class="muted small">From {{ sales | length }} sale{{ '' if sales | length == 1 else 's' }}, {{ total_revenue | money }} taken in.{% if unknown %} {{ unknown }} sale{{ '' if unknown == 1 else 's' }} with no recorded cost {{ 'is' if unknown == 1 else 'are' }} left out of the total.{% endif %}</p>
+</section>
+<div class="table-wrap">
+  <table class="inv-table">
+    <thead><tr><th>Date</th><th>Item</th><th>Lot</th><th class="num">Quantity</th><th class="num">Price</th><th class="num">Cost</th><th class="num">Gain/Loss</th></tr></thead>
+    <tbody>
+      {% for s in sales %}
+      <tr>
+        <td data-label="Date">{{ s.sale_date | shortdate }}</td>
+        <td data-label="Item"><a href="/inventory/{{ s.inventory_item_id }}">{{ s.inventory_item.name }}</a></td>
+        <td data-label="Lot">{{ s.inventory_item.lot_label or '—' }}</td>
+        <td data-label="Quantity" class="num">{{ s.quantity }}</td>
+        <td data-label="Price" class="num">{{ s.price | money }}</td>
+        <td data-label="Cost" class="num">{{ (s.cost | money) if s.cost is not none else '—' }}</td>
+        <td data-label="Gain/Loss" class="num {{ 'sale-gain' if s.gain and s.gain > 0 else 'sale-loss' if s.gain and s.gain < 0 else '' }}">{{ s.gain | gain }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

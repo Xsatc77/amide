@@ -63,6 +63,7 @@ GROUPS: tuple[NavGroup, ...] = (
         _i("orders", "Orders", "/inventory/orders"),
         _i("spending", "Spending", "/inventory/spending"),
         _i("vendors", "Vendors", "/vendors"),
+        _i("sold", "Sold", "/inventory/sold"),
     )),
     NavGroup("more", "More", '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>', (
         _i("settings", "Settings", "/settings", "/settings", "/backup", "/account"),

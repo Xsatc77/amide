@@ -1969,3 +1969,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 /* A sale's gain or loss: a loss reads in the danger colour, a gain in green. */
 .sale-gain { color: #2e9e5b; font-weight: 600; }
 .sale-loss { color: var(--danger); font-weight: 600; }
+
+.sold-total { margin: 0 0 var(--space-3, 16px); }
+.sold-total-figure { font-size: 2rem; font-weight: 700; margin: 0; }
