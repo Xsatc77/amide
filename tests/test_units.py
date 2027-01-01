@@ -1,10 +1,12 @@
 """US or metric display units: stored in US, converted when typed in and when shown."""
 
+from datetime import timedelta
+
 from tests.conftest import all_settings
 import pytest
 from sqlalchemy import select
 
-from app import units
+from app import clock, units
 from app.db import SessionLocal
 from app.models import BodyMeasurement, User
 
@@ -40,7 +42,7 @@ def test_the_units_setting_is_validated_and_saved(client, db, me):
 
 
 def test_metric_entries_are_stored_in_us_units_and_shown_in_metric(client, db, me, metric):
-    client.post("/measurements", data={"measured_at": "2026-10-01", "weight_lbs": "80", "waist_in": "90"})
+    client.post("/measurements", data={"measured_at": (clock.today() - timedelta(days=7)).isoformat(), "weight_lbs": "80", "waist_in": "90"})
     with SessionLocal() as s:
         row = s.scalar(select(BodyMeasurement).where(BodyMeasurement.owner_id == me))
     assert abs(row.weight_lbs - 176.37) < 0.01 and abs(row.waist_in - 35.433) < 0.01
@@ -50,7 +52,7 @@ def test_metric_entries_are_stored_in_us_units_and_shown_in_metric(client, db, m
 
 
 def test_us_users_see_no_change(client, db, me):
-    client.post("/measurements", data={"measured_at": "2026-10-02", "weight_lbs": "180"})
+    client.post("/measurements", data={"measured_at": (clock.today() - timedelta(days=7)).isoformat(), "weight_lbs": "180"})
     page = client.get("/measurements").text
     assert "Weight (lbs)" in page and ">180.0<" in page or ">180<" in page
     with SessionLocal() as s:
