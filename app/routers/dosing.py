@@ -339,6 +339,9 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
         held = titration_hold.open_hold(pi)
         holds[pi.id] = {"held_since": held.start_date if held else None, "options": [] if held else titration_hold.options(protocol, pi, today)}
 
+    unlinked_lines = {item.protocol_item_id: occ.protocol_id for occ, item in due      # due line -> its protocol, for lines with no inventory item (a logged dose cannot use up any stock)
+                      if item.protocol_item_id in protocol_items_by_id and protocol_items_by_id[item.protocol_item_id].inventory_item_id is None}
+
     volume_text = {}
     vial_short = {}                                       # protocol line -> the open vial holds less than this dose: what to say, and the way to open another
     reconstitute_urls = {}                                # protocol line -> the calculator link, for a powder with stock but no mixed vial yet
@@ -394,7 +397,7 @@ def today_page(request: Request, session: Session = Depends(get_session), today:
 
     return templates.TemplateResponse(request, "dosing/today.html", {
         "holds": holds, "due": due, "today": today, "today_iso": today.isoformat(), "site_data": site_data,
-        "volume_text": volume_text, "vial_short": vial_short, "split_options": split_options, "reconstitute_urls": reconstitute_urls, "syringe_units": syringe_units, "empty_vial": empty_vial, "workout_days_due": workout_days_due, "workout_move_dates": workout_move_dates, "workouts_coming_up": workout_moves.coming_up(session, uid, today),
+        "volume_text": volume_text, "unlinked_lines": unlinked_lines, "vial_short": vial_short, "split_options": split_options, "reconstitute_urls": reconstitute_urls, "syringe_units": syringe_units, "empty_vial": empty_vial, "workout_days_due": workout_days_due, "workout_move_dates": workout_move_dates, "workouts_coming_up": workout_moves.coming_up(session, uid, today),
         "logged_today": todays_logs, "silhouette_shape": silhouette_shape, "syringes": syringe.options(session, uid),
     })
 

@@ -44,6 +44,7 @@
     <tr id="dose-{{ item.protocol_item_id }}">
       <td><div>{{ item.peptide }}{% if item.step %} <span class="tag">Step {{ item.step }}</span>{% endif %}{% set h = holds.get(item.protocol_item_id) %}{% if h and h.held_since %} <span class="tag">Held</span><div class="muted small">Since {{ h.held_since | shortdate }}</div>{% endif %}</div></td>
       <td>{{ item.dose }} {{ item.unit }}{% if item.protocol_item_id in volume_text %}<div class="muted small">{{ volume_text[item.protocol_item_id] }}</div>{% endif %}
+        {% if item.protocol_item_id in unlinked_lines %}<div class="small unlinked-note">Not linked to an inventory item, so this dose won't use up any stock. <a href="/protocols/{{ unlinked_lines[item.protocol_item_id] }}/edit">Link it</a></div>{% endif %}
         {% set short = vial_short.get(item.protocol_item_id) %}{% if short %}<div class="small vial-short" role="alert">{{ short.text }}
           {% if short.next %}<br>It will be drawn {{ short.next }}.{% else %}<br><a class="btn" href="{{ short.url }}">Reconstitute A New Vial</a>{% endif %}</div>{% endif %}</td>
       <td>{{ item.time_of_day.label }}</td>

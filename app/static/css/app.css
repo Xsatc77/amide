@@ -1920,6 +1920,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 
 /* Today: the open vial holds less than this dose */
 .vial-short { color: var(--warn, #b45309); margin-top: 4px; }
+.unlinked-note { color: var(--warn, #b45309); margin-top: 4px; }
 
 /* ---------- the five-group bar and the tab strip of the current group ---------- */
 .nav a { display: inline-flex; align-items: center; gap: 6px; }
