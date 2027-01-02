@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set active_nav = "protocols" %}
+{% block title %}Year Plan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Year Plan</h1>
+    <p class="muted">Each protocol that has not ended, on its own chart, twelve months from this month. A row per peptide, with every cycle on that one row: the days of each run above its bar, the amount taken in that block below it, and the total for the year under its name.</p>
+  </div>
+  {% if sections %}<a class="btn btn-ghost no-print" href="/protocols/year-plan.pdf">Download PDF</a>{% endif %}
+</div>
+
+{% if not sections %}
+<div class="empty"><p><strong>Nothing to show yet.</strong></p><p class="muted">Add a peptide to a protocol and it appears here. <a href="/protocols">Go to Protocols</a></p></div>
+{% else %}
+{% for section in sections %}
+<section class="yp-section" aria-labelledby="yp-{{ section.protocol.id }}">
+<h2 id="yp-{{ section.protocol.id }}" class="section-title"><a href="/protocols/{{ section.protocol.id }}/edit">{{ section.protocol.name }}</a></h2>
+<div class="yp-scroll">
+  <div class="yp">
+    <div class="yp-row yp-head">
+      <div class="yp-label"></div>
+      <div class="yp-track yp-months">
+        {% for m in section.chart.months %}<span>M{{ loop.index }}<small>{{ m.strftime('%b') }}{% if loop.first or m.month == 1 %} '{{ m.strftime('%y') }}{% endif %}</small></span>{% endfor %}
+      </div>
+    </div>
+    {% for row in section.chart.rows %}
+    <div class="yp-row" style="--c: {{ palette[row.color] }}">
+      <div class="yp-label">
+        <strong>{{ row.name }}</strong>
+        <span class="muted small">{{ row.sub }}</span>
+        {% if row.total %}<span class="yp-total">{{ row.total }} per year</span>{% endif %}
+      </div>
+      <div class="yp-track">
+        {% for b in row.bars %}
+        <div class="yp-block{{ ' yp-edge-l' if b.left < 5 else (' yp-edge-r' if b.left + b.width > 95) }}" style="left: {{ b.left }}%; width: {{ b.width }}%" title="{{ b.tag }}{% if b.amount %}: {{ b.amount }}{% endif %}">
+          <span class="yp-tag">{{ b.tag }}</span>
+          <span class="yp-bar"></span>
+          <span class="yp-amount">{{ b.amount }}</span>
+        </div>
+        {% endfor %}
+        {% if section.today_left is not none %}<i class="yp-today" style="left: {{ section.today_left }}%"></i>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+<ul class="yp-legend" aria-label="Colours">
+  {% for l in section.chart.legend %}<li style="--c: {{ palette[l.color] }}"><span class="yp-swatch"></span>{{ l.label }}</li>{% endfor %}
+</ul>
+</section>
+{% endfor %}
+<p class="muted small">Amounts count only the doses inside these twelve months. The red line is today.</p>
+{% endif %}
+{% endblock %}

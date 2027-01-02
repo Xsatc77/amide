@@ -1973,3 +1973,25 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [role="button"]:fo
 
 .sold-total { margin: 0 0 var(--space-3, 16px); }
 .sold-total-figure { font-size: 2rem; font-weight: 700; margin: 0; }
+
+/* Year Plan: a twelve-month chart of every protocol */
+.yp-scroll { overflow-x: auto; margin-top: 8px; }
+.yp { min-width: 900px; }
+.yp-row { display: grid; grid-template-columns: 11rem 1fr; border-top: 1px solid var(--border); }
+.yp-head { border-top: 0; }
+.yp-label { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px 6px 0; position: sticky; left: 0; background: var(--bg); z-index: 1; }
+.yp-total { font-weight: 600; font-size: .85rem; }
+.yp-track { position: relative; min-height: 3.6rem; background: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / 12 - 1px), var(--border) calc(100% / 12 - 1px), var(--border) calc(100% / 12)); }
+.yp-months { display: grid; grid-template-columns: repeat(12, 1fr); min-height: 0; }
+.yp-months span { text-align: center; font-size: .8rem; font-weight: 600; padding: 4px 0; }
+.yp-months small { display: block; font-weight: 400; color: var(--muted); font-size: .7rem; }
+.yp-block { position: absolute; z-index: 1; top: 6px; min-width: 2.2rem; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .72rem; line-height: 1.1; }
+.yp-edge-l { align-items: flex-start; }
+.yp-edge-r { align-items: flex-end; }
+.yp-bar { align-self: stretch; height: 6px; border-radius: 3px; background: var(--c); }
+.yp-amount { font-weight: 700; }
+.yp-tag { color: var(--muted); white-space: nowrap; }
+.yp-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--danger); }
+.yp-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; margin: 12px 0 6px; font-size: .85rem; }
+.yp-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--c); border-radius: 2px; }
+.yp-section { margin-top: 22px; }

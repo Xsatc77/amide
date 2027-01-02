@@ -15,6 +15,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Flowable, HRFlowable, KeepTogether, ListFlowable, ListItem, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.inventory.consumption import BAC_BOTTLE_DAYS
+from app.portfolio.timeline import PALETTE, x_fraction
 
 _GREEK = {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "κ": "kappa", "λ": "lambda", "μ": "mu", "Δ": "Delta", "Ω": "Omega",
           "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "−": "-", "–": "-", "—": "-", "…": "...", "′": "'", "×": "x", "≈": "~", "•": "-"}
@@ -118,30 +119,24 @@ def _protocol_pages(protocol, st, width) -> list:
     return out
 
 
-_BAR_COLORS = [colors.HexColor(h) for h in ("#2563eb", "#ea580c", "#16a34a", "#ca8a04", "#db2777", "#0f766e", "#7c3aed", "#dc2626", "#0891b2", "#65a30d")]
+_BAR_COLORS = [colors.HexColor(h) for h in PALETTE]
 
 
 class YearChart(Flowable):
-    """A twelve-month calendar chart: a row per peptide in its own colour, a bar across the days it is taken, the days of the run (D1-10) above it."""
-    LABEL, ROW, HEAD = 1.9 * inch, 30, 24
+    """A twelve-month calendar chart: a row per peptide in its category's colour, a bar across the days it is taken with the days of the run (D1-10)
+    above it and the amount taken in that block below, the peptide's total for the year under its name, and a legend of the colours."""
+    LABEL, ROW, HEAD, LEGEND = 1.9 * inch, 40, 24, 16
 
     def __init__(self, chart: dict, width: float, today: date | None = None):
         super().__init__()
         self.chart, self.width, self.today = chart, width, today
-        self.height = self.HEAD + self.ROW * max(1, len(chart["rows"])) + 4
+        self.height = self.HEAD + self.ROW * max(1, len(chart["rows"])) + 4 + (self.LEGEND if chart.get("legend") else 0)
 
     def wrap(self, avail_w, avail_h):
         return self.width, self.height
 
     def _x(self, day: date) -> float:
-        months = self.chart["months"]
-        first = months[0]
-        index = (day.year - first.year) * 12 + day.month - first.month
-        index = max(0, min(12, index))
-        if index >= 12:
-            return self.width
-        length = _after(months[index]) - months[index]
-        return self.LABEL + (self.width - self.LABEL) * (index + (day.day - 1) / length.days) / 12
+        return self.LABEL + (self.width - self.LABEL) * x_fraction(self.chart["months"], day)
 
     def _fit(self, text: str, font: str, size: float, room: float) -> str:
         text = clean(text)
@@ -153,9 +148,10 @@ class YearChart(Flowable):
         c, months, rows = self.canv, self.chart["months"], self.chart["rows"]
         grid = (self.width - self.LABEL) / 12
         top = self.height
+        base = self.LEGEND if self.chart.get("legend") else 0          # the legend sits under the rows
         for i, m in enumerate(months):
             c.setFillColor(_SOFT if i % 2 == 0 else colors.white)
-            c.rect(self.LABEL + i * grid, 0, grid, top, stroke=0, fill=1)
+            c.rect(self.LABEL + i * grid, base, grid, top - base, stroke=0, fill=1)
             c.setFillColor(_INK)
             c.setFont("Helvetica-Bold", 8)
             c.drawCentredString(self.LABEL + (i + 0.5) * grid, top - 10, f"M{i + 1}")
@@ -167,29 +163,47 @@ class YearChart(Flowable):
         c.line(0, top - self.HEAD, self.width, top - self.HEAD)
         for r, row in enumerate(rows):
             y = top - self.HEAD - (r + 1) * self.ROW
-            color = _BAR_COLORS[r % len(_BAR_COLORS)]
+            color = _BAR_COLORS[row.get("color", r) % len(_BAR_COLORS)]
             c.setFillColor(_INK)
             c.setFont("Helvetica-Bold", 8.5)
             c.drawString(2, y + self.ROW - 12, self._fit(row["name"], "Helvetica-Bold", 8.5, self.LABEL - 8))
             c.setFillColor(_MUTED)
             c.setFont("Helvetica", 6.8)
             c.drawString(2, y + self.ROW - 22, self._fit(row.get("sub") or "", "Helvetica", 6.8, self.LABEL - 8))
+            if row.get("total"):
+                c.setFillColor(_INK)
+                c.setFont("Helvetica-Bold", 7.5)
+                c.drawString(2, y + self.ROW - 33, self._fit(f"{row['total']} per year", "Helvetica-Bold", 7.5, self.LABEL - 8))
             c.setStrokeColor(_RULE)
             c.line(0, y, self.width, y)
-            for begin, end in row["spans"]:
-                x1 = self._x(begin)
-                x2 = self.width if end is None else max(self._x(end + timedelta(days=1)), x1 + 8)
+            for block in row.get("blocks") or [{"begin": b, "end": e, "tag": row.get("tag"), "amount": ""} for b, e in row["spans"]]:
+                x1 = self._x(block["begin"])
+                x2 = self.width if block["end"] is None else max(self._x(block["end"] + timedelta(days=1)), x1 + 8)
                 c.setFillColor(color)
-                c.roundRect(x1, y + 5, x2 - x1, 4, 2, stroke=0, fill=1)
-                if row.get("tag"):
+                c.roundRect(x1, y + 15, x2 - x1, 4, 2, stroke=0, fill=1)
+                mid = min(max((x1 + x2) / 2, self.LABEL + 22), self.width - 22)
+                if block.get("tag"):
                     c.setFillColor(_INK)
                     c.setFont("Helvetica", 6.8)
-                    c.drawCentredString(min(max((x1 + x2) / 2, self.LABEL + 22), self.width - 22), y + 12, clean(row["tag"]))
+                    c.drawCentredString(mid, y + 22, clean(block["tag"]))
+                if block.get("amount"):
+                    c.setFillColor(_INK)
+                    c.setFont("Helvetica-Bold", 7.5)
+                    c.drawCentredString(mid, y + 6, clean(block["amount"]))
         if self.today is not None and months[0] <= self.today < _after(months[-1]):
             c.setStrokeColor(_CAUTION)
             c.setLineWidth(0.8)
             x = self._x(self.today)
-            c.line(x, 0, x, top - self.HEAD)
+            c.line(x, base, x, top - self.HEAD)
+        x = 2
+        for entry in self.chart.get("legend") or []:                       # colour, then what it stands for
+            c.setFillColor(_BAR_COLORS[entry["color"] % len(_BAR_COLORS)])
+            c.rect(x, 3, 7, 7, stroke=0, fill=1)
+            c.setFillColor(_MUTED)
+            c.setFont("Helvetica", 7)
+            label = clean(entry["label"])
+            c.drawString(x + 10, 4, label)
+            x += 10 + c.stringWidth(label, "Helvetica", 7) + 14
 
 
 def _after(day: date) -> date:
@@ -199,7 +213,7 @@ def _after(day: date) -> date:
 def _year_pages(chart, today, st, width) -> list:
     if not chart or not chart["rows"]:
         return []
-    return [Spacer(1, 12), _p("Year Calendar", st["h2"]), _p("M1 is the month the protocol's current run starts. Each bar is where a peptide is taken, with its days of the run above it. The red line is today.", st["small"]),
+    return [Spacer(1, 12), _p("Year Calendar", st["h2"]), _p("M1 is the month the protocol's current run starts. Each bar is where a peptide is taken, with its days of the run above it and the amount taken in that block below. Under each name is the total for the year. Colours are the peptide's category. The red line is today.", st["small"]),
             Spacer(1, 5), YearChart(chart, width, today)]
 
 
@@ -288,6 +302,34 @@ def build_portfolio(protocol: dict, pages: list[dict], prices: dict, today: date
         canvas.setFillColor(_MUTED)
         canvas.drawString(0.8 * inch, 0.5 * inch, clean(f"Amide - Protocol Portfolio - {protocol['name']}"))
         canvas.drawRightString(letter[0] - 0.8 * inch, 0.5 * inch, f"Page {document.page}")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()
+
+
+def build_year_plan(charts: list[tuple[str, dict]], today: date) -> bytes:
+    """Landscape pages with one year chart per protocol: `charts` is [(protocol name, chart)]."""
+    from reportlab.lib.pagesizes import landscape
+    buffer = BytesIO()
+    size = landscape(letter)
+    doc = SimpleDocTemplate(buffer, pagesize=size, leftMargin=0.6 * inch, rightMargin=0.6 * inch, topMargin=0.6 * inch, bottomMargin=0.7 * inch,
+                            title="Amide - Year Plan", author="Amide")
+    width = size[0] - 1.2 * inch
+    st = _styles()
+    first = charts[0][1]["months"][0]
+    story = [_p("Year Plan", st["title"]),
+             _p(f"Every protocol that has not ended, twelve months from {first.strftime('%B %Y')}. Each bar is where a peptide is taken, with its days of the run "
+                "above it and the amount taken in that block below. Under each name is the total for the year. Colours are the peptide's category. The red line is today.", st["small"])]
+    for name, chart in charts:
+        story += [Spacer(1, 10), KeepTogether([_p(name, st["h2"]), Spacer(1, 3), YearChart(chart, width, today)])]
+
+    def footer(canvas, document):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 7.5)
+        canvas.setFillColor(_MUTED)
+        canvas.drawString(0.6 * inch, 0.4 * inch, "Amide - Year Plan. Research use only. Informational only, not medical advice.")
+        canvas.drawRightString(size[0] - 0.6 * inch, 0.4 * inch, f"Page {document.page}")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
